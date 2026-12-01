@@ -43,5 +43,17 @@ class AuthRepository {
   Future<void> sendPasswordReset(String email) =>
       _client.auth.resetPasswordForEmail(email.trim(), redirectTo: _redirectTo);
 
+  Future<void> updatePassword(String password) async {
+    await _client.auth.updateUser(UserAttributes(password: password));
+  }
+
+  Future<void> resendSignupConfirmation(String email) async {
+    await _client.auth.resend(
+      type: OtpType.signup,
+      email: email.trim(),
+      emailRedirectTo: _redirectTo,
+    );
+  }
+
   Future<void> signOut() => _client.auth.signOut();
 }

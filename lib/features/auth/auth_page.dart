@@ -8,9 +8,10 @@ import '../../core/widgets/brand.dart';
 import '../home/home_page.dart';
 
 class AuthPage extends StatefulWidget {
-  const AuthPage({this.closeAfterAuth = false, super.key});
+  const AuthPage({this.closeAfterAuth = false, this.authRepository, super.key});
 
   final bool closeAfterAuth;
+  final AuthRepository? authRepository;
 
   @override
   State<AuthPage> createState() => _AuthPageState();
@@ -21,16 +22,22 @@ class _AuthPageState extends State<AuthPage> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _name = TextEditingController();
-  final _auth = AuthRepository();
+  late final AuthRepository _auth;
+  Timer? _resendTimer;
   var _createAccount = false;
   var _loading = false;
   var _hidePassword = true;
   var _closed = false;
+  var _awaitingEmailConfirmation = false;
+  var _confirmationMessageIsError = false;
+  var _resendCooldownSeconds = 0;
+  String? _confirmationMessage;
   StreamSubscription<AuthState>? _authSubscription;
 
   @override
   void initState() {
     super.initState();
+    _auth = widget.authRepository ?? AuthRepository();
     _authSubscription = _auth.changes.listen(
       (state) {
         if (widget.closeAfterAuth && state.session != null && mounted) {
@@ -49,6 +56,7 @@ class _AuthPageState extends State<AuthPage> {
     _email.dispose();
     _password.dispose();
     _name.dispose();
+    _resendTimer?.cancel();
     _authSubscription?.cancel();
     super.dispose();
   }
@@ -64,7 +72,11 @@ class _AuthPageState extends State<AuthPage> {
           displayName: _name.text,
         );
         if (mounted && response.session == null) {
-          _message('Confira seu e-mail para confirmar a conta.');
+          setState(() {
+            _awaitingEmailConfirmation = true;
+            _confirmationMessage = 'Confira sua caixa de entrada e a pasta de spam para confirmar a conta.';
+            _confirmationMessageIsError = false;
+          });
         }
       } else {
         await _auth.signIn(email: _email.text, password: _password.text);
@@ -81,6 +93,66 @@ class _AuthPageState extends State<AuthPage> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _resendConfirmation() async {
+    final email = _email.text.trim();
+    if (!RegExp(r'^.+@.+\..+$').hasMatch(email)) {
+      setState(() {
+        _confirmationMessage = 'Digite um e-mail válido para reenviar.';
+        _confirmationMessageIsError = true;
+      });
+      return;
+    }
+
+    setState(() => _loading = true);
+    try {
+      await _auth.resendSignupConfirmation(email);
+      if (mounted) {
+        setState(() {
+          _confirmationMessage = 'Se a conta ainda precisar de confirmação, enviaremos outro e-mail.';
+          _confirmationMessageIsError = false;
+        });
+        _startResendCooldown();
+      }
+    } on AuthException catch (error) {
+      if (mounted) {
+        setState(() {
+          _confirmationMessage = _friendlyMessage(error);
+          _confirmationMessageIsError = true;
+        });
+        if (error.code == 'over_email_send_rate_limit' ||
+            error.code == 'over_request_rate_limit') {
+          _startResendCooldown();
+        }
+      }
+    } catch (error, stackTrace) {
+      debugPrint('[AUTH_CONFIRMATION] falhou: ${error.runtimeType}');
+      debugPrint('[AUTH_CONFIRMATION] stack: $stackTrace');
+      if (mounted) {
+        setState(() {
+          _confirmationMessage = 'Não foi possível reenviar agora. Confira sua conexão e tente novamente.';
+          _confirmationMessageIsError = true;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _startResendCooldown() {
+    _resendTimer?.cancel();
+    setState(() => _resendCooldownSeconds = 60);
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      setState(() {
+        _resendCooldownSeconds--;
+        if (_resendCooldownSeconds == 0) timer.cancel();
+      });
+    });
   }
 
   Future<void> _signInWithGoogle() async {
@@ -152,6 +224,9 @@ class _AuthPageState extends State<AuthPage> {
         return 'Confirme seu e-mail antes de entrar.';
       case 'user_already_exists':
         return 'Já existe uma conta com este e-mail.';
+      case 'over_email_send_rate_limit':
+      case 'over_request_rate_limit':
+        return 'Muitas tentativas. Aguarde alguns minutos antes de tentar novamente.';
       default:
         return error.message;
     }
@@ -310,6 +385,30 @@ class _AuthPageState extends State<AuthPage> {
                           : Text(_createAccount ? 'Criar conta' : 'Entrar'),
                     ),
                   ),
+                  if (_createAccount && _awaitingEmailConfirmation) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      _confirmationMessage ??
+                          'Confirme seu e-mail para concluir o cadastro.',
+                      key: const Key('confirmation-message'),
+                      style: TextStyle(
+                        color: _confirmationMessageIsError
+                            ? Theme.of(context).colorScheme.error
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    TextButton(
+                      key: const Key('resend-confirmation'),
+                      onPressed: _loading || _resendCooldownSeconds > 0
+                          ? null
+                          : _resendConfirmation,
+                      child: Text(
+                        _resendCooldownSeconds > 0
+                            ? 'Reenviar em ${_resendCooldownSeconds}s'
+                            : 'Reenviar confirmação',
+                      ),
+                    ),
+                  ],
                   if (!_createAccount)
                     Align(
                       alignment: Alignment.centerRight,
