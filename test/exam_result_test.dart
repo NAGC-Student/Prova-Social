@@ -3,11 +3,41 @@ import 'package:prova_social/domain/models/exam.dart';
 
 void main() {
   test('calcula pontuação e gera JSON', () {
-    const q1 = Question(id: 'q1', topic: 'Geral', statement: 'Q1', options: ['A', 'B'], correctIndex: 1);
-    const q2 = Question(id: 'q2', topic: 'Geral', statement: 'Q2', options: ['A', 'B'], correctIndex: 0);
-    const q3 = Question(id: 'q3', topic: 'Geral', statement: 'Q3', options: ['A', 'B', 'C'], correctIndex: 2);
-    const q4 = Question(id: 'q4', topic: 'Geral', statement: 'Q4', options: ['A', 'B'], correctIndex: 0);
-    const q5 = Question(id: 'q5', topic: 'Geral', statement: 'Q5', options: ['A', 'B', 'C'], correctIndex: 2);
+    const q1 = Question(
+      id: 'q1',
+      topic: 'Geral',
+      statement: 'Q1',
+      options: ['A', 'B'],
+      correctIndex: 1,
+    );
+    const q2 = Question(
+      id: 'q2',
+      topic: 'Geral',
+      statement: 'Q2',
+      options: ['A', 'B'],
+      correctIndex: 0,
+    );
+    const q3 = Question(
+      id: 'q3',
+      topic: 'Geral',
+      statement: 'Q3',
+      options: ['A', 'B', 'C'],
+      correctIndex: 2,
+    );
+    const q4 = Question(
+      id: 'q4',
+      topic: 'Geral',
+      statement: 'Q4',
+      options: ['A', 'B'],
+      correctIndex: 0,
+    );
+    const q5 = Question(
+      id: 'q5',
+      topic: 'Geral',
+      statement: 'Q5',
+      options: ['A', 'B', 'C'],
+      correctIndex: 2,
+    );
     const exam = Exam(
       id: 'exam-test',
       category: 'Matemática',
@@ -38,7 +68,12 @@ void main() {
   });
 
   test('questão em branco sem gabarito não é exportada como correta', () {
-    const q1 = Question(id: 'q1', topic: 'Geral', statement: 'Q?', options: ['A', 'B']);
+    const q1 = Question(
+      id: 'q1',
+      topic: 'Geral',
+      statement: 'Q?',
+      options: ['A', 'B'],
+    );
     const exam = Exam(
       id: 'sem-gabarito',
       category: 'Geral',
@@ -72,8 +107,19 @@ void main() {
   });
 
   test('pontuação considera apenas questões que têm gabarito válido', () {
-    const q1 = Question(id: 'q1', topic: 'Geral', statement: 'Questão corrigível', options: ['A', 'B'], correctIndex: 1);
-    const q2 = Question(id: 'q2', topic: 'Geral', statement: 'Questão sem gabarito', options: ['A', 'B']);
+    const q1 = Question(
+      id: 'q1',
+      topic: 'Geral',
+      statement: 'Questão corrigível',
+      options: ['A', 'B'],
+      correctIndex: 1,
+    );
+    const q2 = Question(
+      id: 'q2',
+      topic: 'Geral',
+      statement: 'Questão sem gabarito',
+      options: ['A', 'B'],
+    );
     const exam = Exam(
       id: 'misto',
       category: 'Geral',

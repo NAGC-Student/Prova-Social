@@ -210,29 +210,29 @@ void main() {
 
   test('prova local não entra na fila de sincronização', () async {
     final fila = AttemptQueueStore(storage: _FilaMemoria());
-await expectLater(
-        AttemptSyncService(store: fila).saveForSync(
-          AttemptSubmission(
-            clientAttemptId: '66666666-6666-6666-8666-666666666666',
-            exam: Exam(
-              id: 'local',
-              category: 'Geral',
-              title: 'Prova local',
-              description: '',
-              author: 'Fonte',
-              durationMinutes: 30,
-              attempts: 0,
-              isLocal: true,
-              questions: const [_par],
-            ),
-            answers: const {'q-par': 1},
-            markedForReview: const {},
-            durationSeconds: 10,
-            finishedAt: DateTime.utc(2026, 11, 5),
+    await expectLater(
+      AttemptSyncService(store: fila).saveForSync(
+        AttemptSubmission(
+          clientAttemptId: '66666666-6666-6666-8666-666666666666',
+          exam: Exam(
+            id: 'local',
+            category: 'Geral',
+            title: 'Prova local',
+            description: '',
+            author: 'Fonte',
+            durationMinutes: 30,
+            attempts: 0,
+            isLocal: true,
+            questions: const [_par],
           ),
+          answers: const {'q-par': 1},
+          markedForReview: const {},
+          durationSeconds: 10,
+          finishedAt: DateTime.utc(2026, 11, 5),
         ),
-        throwsStateError,
-      );
+      ),
+      throwsStateError,
+    );
   });
 
   testWidgets('rascunho de outro conteúdo não é restaurado', (tester) async {
@@ -272,7 +272,10 @@ await expectLater(
       findsOneWidget,
     );
     // As respostas antigas continuam no aparelho, mas fora desta tentativa.
-    expect((await widgetStore.load(prova.id))!.answers, {'q-par': 1, 'q-impar': 0});
+    expect((await widgetStore.load(prova.id))!.answers, {
+      'q-par': 1,
+      'q-impar': 0,
+    });
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump();

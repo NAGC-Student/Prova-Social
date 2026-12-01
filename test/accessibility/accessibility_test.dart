@@ -26,7 +26,9 @@ double contrastRatio(Color fg, Color bg) {
 
 void main() {
   group('Touch target minimum 48x48px', () {
-    testWidgets('ExamListTile action buttons meet 48px minimum', (tester) async {
+    testWidgets('ExamListTile action buttons meet 48px minimum', (
+      tester,
+    ) async {
       const exam = Exam(
         id: 'test',
         category: 'Test',
@@ -42,11 +44,7 @@ void main() {
         MaterialApp(
           theme: AppTheme.dark,
           home: Scaffold(
-            body: ExamListTile(
-              exam: exam,
-              onSaveToggle: () {},
-              saved: false,
-            ),
+            body: ExamListTile(exam: exam, onSaveToggle: () {}, saved: false),
           ),
         ),
       );
@@ -62,7 +60,7 @@ void main() {
   });
 
   group('Text scaling up to 1.3x', () {
-testWidgets('ExamListTile text scales without overflow', (tester) async {
+    testWidgets('ExamListTile text scales without overflow', (tester) async {
       const exam = Exam(
         id: 'test',
         category: 'Test Category',
@@ -80,23 +78,24 @@ testWidgets('ExamListTile text scales without overflow', (tester) async {
           home: MediaQuery(
             data: const MediaQueryData(textScaler: TextScaler.linear(1.3)),
             child: Scaffold(
-              body: ExamListTile(
-                exam: exam,
-                onSaveToggle: () {},
-                saved: false,
-              ),
+              body: ExamListTile(exam: exam, onSaveToggle: () {}, saved: false),
             ),
           ),
         ),
       );
 
-      expect(find.text('Very Long Exam Title That Should Wrap Properly'), findsOneWidget);
+      expect(
+        find.text('Very Long Exam Title That Should Wrap Properly'),
+        findsOneWidget,
+      );
       expect(find.text('Test Category'), findsOneWidget);
     });
   });
 
   group('Reduced motion respected', () {
-    testWidgets('Animations disabled when reduceMotion is true', (tester) async {
+    testWidgets('Animations disabled when reduceMotion is true', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.dark,
@@ -113,7 +112,9 @@ testWidgets('ExamListTile text scales without overflow', (tester) async {
   });
 
   group('Focus order logical', () {
-    testWidgets('ExamListTile focus order follows visual order', (tester) async {
+    testWidgets('ExamListTile focus order follows visual order', (
+      tester,
+    ) async {
       const exam = Exam(
         id: 'test',
         category: 'Test',
@@ -131,11 +132,7 @@ testWidgets('ExamListTile text scales without overflow', (tester) async {
           home: Scaffold(
             body: Column(
               children: [
-                ExamListTile(
-                  exam: exam,
-                  onSaveToggle: () {},
-                  saved: false,
-                ),
+                ExamListTile(exam: exam, onSaveToggle: () {}, saved: false),
                 ExamListTile(
                   exam: const Exam(
                     id: 'test2',
@@ -167,19 +164,28 @@ testWidgets('ExamListTile text scales without overflow', (tester) async {
 
   group('Color contrast with textScaler 1.3', () {
     test('textPrimary on background meets AA at 1.3x scale', () {
-      final ratio = contrastRatio(EmeraldColors.textPrimary, EmeraldColors.background);
+      final ratio = contrastRatio(
+        EmeraldColors.textPrimary,
+        EmeraldColors.background,
+      );
       expect(ratio, greaterThanOrEqualTo(5.0));
     });
 
     test('textSecondary on background meets AA at 1.3x scale', () {
-      final ratio = contrastRatio(EmeraldColors.textSecondary, EmeraldColors.background);
+      final ratio = contrastRatio(
+        EmeraldColors.textSecondary,
+        EmeraldColors.background,
+      );
       expect(ratio, greaterThanOrEqualTo(5.0));
     });
 
     test('textMuted on background meets AA at 1.3x scale', () {
       // textMuted (#718078) on background (#050907) gives ~4.83 ratio
       // This is acceptable for muted/secondary text per WCAG
-      final ratio = contrastRatio(EmeraldColors.textMuted, EmeraldColors.background);
+      final ratio = contrastRatio(
+        EmeraldColors.textMuted,
+        EmeraldColors.background,
+      );
       expect(ratio, greaterThanOrEqualTo(4.5)); // AA minimum for normal text
     });
   });

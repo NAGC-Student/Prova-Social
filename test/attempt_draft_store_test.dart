@@ -98,7 +98,7 @@ void main() {
       expect(completed, isFalse);
       storage.gates[1].complete();
       await flushing;
-expect((await store.load('exam'))!.answers['q1'], 1);
+      expect((await store.load('exam'))!.answers['q1'], 1);
       store.dispose();
     },
   );
@@ -185,8 +185,7 @@ expect((await store.load('exam'))!.answers['q1'], 1);
 
   test('migra rascunho antigo para arquivo e remove o legado', () async {
     SharedPreferences.setMockInitialValues({
-      'attempt_draft_v1_exam':
-          '{"answers":{"q1":3},"review":["q1"],"current":0,"elapsedSeconds":12}',
+      'attempt_draft_v1_exam': '{"answers":{"q1":3},"review":["q1"],"current":0,"elapsedSeconds":12}',
     });
     final directory = await Directory.systemTemp.createTemp('draft_migration');
     addTearDown(() async {

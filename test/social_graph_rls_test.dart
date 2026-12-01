@@ -63,33 +63,42 @@ void main() {
         );
         addTearDown(client.dispose);
 
-        final response = await client.from('exam_topics').select('topic_id').eq('exam_id', 'exam-1');
+        final response = await client
+            .from('exam_topics')
+            .select('topic_id')
+            .eq('exam_id', 'exam-1');
 
         expect(response, hasLength(1));
         expect(requests.single.url.queryParameters['exam_id'], 'eq.exam-1');
       });
 
-      test('allows owner read for their own exams even if not published', () async {
-        final requests = <http.Request>[];
-        final client = createMockClient(
-          requests: requests,
-          responder: (request) => http.Response(
-            jsonEncode([
-              {'exam_id': 'exam-owner', 'topic_id': 2},
-            ]),
-            200,
-            headers: {'content-type': 'application/json'},
-            request: request,
-          ),
-        );
-        addTearDown(client.dispose);
+      test(
+        'allows owner read for their own exams even if not published',
+        () async {
+          final requests = <http.Request>[];
+          final client = createMockClient(
+            requests: requests,
+            responder: (request) => http.Response(
+              jsonEncode([
+                {'exam_id': 'exam-owner', 'topic_id': 2},
+              ]),
+              200,
+              headers: {'content-type': 'application/json'},
+              request: request,
+            ),
+          );
+          addTearDown(client.dispose);
 
-        // This would require auth.uid() to match exam.author_id
-        // The policy check is done server-side
-        final response = await client.from('exam_topics').select('topic_id').eq('exam_id', 'exam-owner');
+          // This would require auth.uid() to match exam.author_id
+          // The policy check is done server-side
+          final response = await client
+              .from('exam_topics')
+              .select('topic_id')
+              .eq('exam_id', 'exam-owner');
 
-        expect(response, hasLength(1));
-      });
+          expect(response, hasLength(1));
+        },
+      );
     });
 
     group('topic_follows', () {
@@ -99,7 +108,11 @@ void main() {
           requests: requests,
           responder: (request) => http.Response(
             jsonEncode([
-              {'user_id': 'user-1', 'topic_id': 1, 'created_at': '2026-01-01T00:00:00Z'},
+              {
+                'user_id': 'user-1',
+                'topic_id': 1,
+                'created_at': '2026-01-01T00:00:00Z',
+              },
             ]),
             200,
             headers: {'content-type': 'application/json'},
@@ -108,7 +121,10 @@ void main() {
         );
         addTearDown(client.dispose);
 
-        final response = await client.from('topic_follows').select().eq('user_id', 'user-1');
+        final response = await client
+            .from('topic_follows')
+            .select()
+            .eq('user_id', 'user-1');
 
         expect(response, hasLength(1));
         expect(requests.single.url.queryParameters['user_id'], 'eq.user-1');
@@ -127,7 +143,10 @@ void main() {
         );
         addTearDown(client.dispose);
 
-        await client.from('topic_follows').insert({'user_id': 'user-1', 'topic_id': 3});
+        await client.from('topic_follows').insert({
+          'user_id': 'user-1',
+          'topic_id': 3,
+        });
 
         expect(requests.single.method, 'POST');
         final body = jsonDecode(requests.single.body) as Map<String, dynamic>;
@@ -143,7 +162,11 @@ void main() {
         );
         addTearDown(client.dispose);
 
-        await client.from('topic_follows').delete().eq('user_id', 'user-1').eq('topic_id', 1);
+        await client
+            .from('topic_follows')
+            .delete()
+            .eq('user_id', 'user-1')
+            .eq('topic_id', 1);
 
         expect(requests.single.method, 'DELETE');
       });
@@ -156,7 +179,12 @@ void main() {
           requests: requests,
           responder: (request) => http.Response(
             jsonEncode([
-              {'id': 'col-1', 'title': 'Minha Coleção', 'is_public': true, 'owner_id': 'user-1'},
+              {
+                'id': 'col-1',
+                'title': 'Minha Coleção',
+                'is_public': true,
+                'owner_id': 'user-1',
+              },
             ]),
             200,
             headers: {'content-type': 'application/json'},
@@ -165,7 +193,10 @@ void main() {
         );
         addTearDown(client.dispose);
 
-        final response = await client.from('collections').select().eq('is_public', true);
+        final response = await client
+            .from('collections')
+            .select()
+            .eq('is_public', true);
 
         expect(response, hasLength(1));
       });
@@ -176,7 +207,12 @@ void main() {
           requests: requests,
           responder: (request) => http.Response(
             jsonEncode([
-              {'id': 'col-2', 'title': 'Privada', 'is_public': false, 'owner_id': 'user-1'},
+              {
+                'id': 'col-2',
+                'title': 'Privada',
+                'is_public': false,
+                'owner_id': 'user-1',
+              },
             ]),
             200,
             headers: {'content-type': 'application/json'},
@@ -186,7 +222,10 @@ void main() {
         addTearDown(client.dispose);
 
         // Owner can read their own private collections via auth.uid() = owner_id
-        final response = await client.from('collections').select().eq('owner_id', 'user-1');
+        final response = await client
+            .from('collections')
+            .select()
+            .eq('owner_id', 'user-1');
 
         expect(response, hasLength(1));
       });
@@ -196,7 +235,12 @@ void main() {
         final client = createMockClient(
           requests: requests,
           responder: (request) => http.Response(
-            jsonEncode({'id': 'col-new', 'title': 'Nova', 'owner_id': 'user-1', 'is_public': false}),
+            jsonEncode({
+              'id': 'col-new',
+              'title': 'Nova',
+              'owner_id': 'user-1',
+              'is_public': false,
+            }),
             201,
             headers: {'content-type': 'application/json'},
             request: request,
@@ -204,7 +248,10 @@ void main() {
         );
         addTearDown(client.dispose);
 
-        await client.from('collections').insert({'title': 'Nova', 'owner_id': 'user-1'});
+        await client.from('collections').insert({
+          'title': 'Nova',
+          'owner_id': 'user-1',
+        });
 
         expect(requests.single.method, 'POST');
         final body = jsonDecode(requests.single.body) as Map<String, dynamic>;
@@ -224,7 +271,10 @@ void main() {
         );
         addTearDown(client.dispose);
 
-        await client.from('collections').update({'title': 'Atualizada'}).eq('id', 'col-1');
+        await client
+            .from('collections')
+            .update({'title': 'Atualizada'})
+            .eq('id', 'col-1');
 
         expect(requests.single.method, 'PATCH');
         final body = jsonDecode(requests.single.body) as Map<String, dynamic>;
@@ -261,7 +311,10 @@ void main() {
         );
         addTearDown(client.dispose);
 
-        final response = await client.from('collection_exams').select().eq('collection_id', 'col-1');
+        final response = await client
+            .from('collection_exams')
+            .select()
+            .eq('collection_id', 'col-1');
 
         expect(response, hasLength(1));
       });
@@ -271,7 +324,11 @@ void main() {
         final client = createMockClient(
           requests: requests,
           responder: (request) => http.Response(
-            jsonEncode({'collection_id': 'col-1', 'exam_id': 'exam-2', 'position': 2}),
+            jsonEncode({
+              'collection_id': 'col-1',
+              'exam_id': 'exam-2',
+              'position': 2,
+            }),
             201,
             headers: {'content-type': 'application/json'},
             request: request,
@@ -279,7 +336,11 @@ void main() {
         );
         addTearDown(client.dispose);
 
-        await client.from('collection_exams').insert({'collection_id': 'col-1', 'exam_id': 'exam-2', 'position': 2});
+        await client.from('collection_exams').insert({
+          'collection_id': 'col-1',
+          'exam_id': 'exam-2',
+          'position': 2,
+        });
 
         expect(requests.single.method, 'POST');
       });
@@ -289,7 +350,11 @@ void main() {
         final client = createMockClient(
           requests: requests,
           responder: (request) => http.Response(
-            jsonEncode({'collection_id': 'col-1', 'exam_id': 'exam-1', 'position': 3}),
+            jsonEncode({
+              'collection_id': 'col-1',
+              'exam_id': 'exam-1',
+              'position': 3,
+            }),
             200,
             headers: {'content-type': 'application/json'},
             request: request,
@@ -297,7 +362,11 @@ void main() {
         );
         addTearDown(client.dispose);
 
-        await client.from('collection_exams').update({'position': 3}).eq('collection_id', 'col-1').eq('exam_id', 'exam-1');
+        await client
+            .from('collection_exams')
+            .update({'position': 3})
+            .eq('collection_id', 'col-1')
+            .eq('exam_id', 'exam-1');
 
         expect(requests.single.method, 'PATCH');
       });
@@ -310,7 +379,11 @@ void main() {
         );
         addTearDown(client.dispose);
 
-        await client.from('collection_exams').delete().eq('collection_id', 'col-1').eq('exam_id', 'exam-1');
+        await client
+            .from('collection_exams')
+            .delete()
+            .eq('collection_id', 'col-1')
+            .eq('exam_id', 'exam-1');
 
         expect(requests.single.method, 'DELETE');
       });
@@ -350,7 +423,10 @@ void main() {
         );
         addTearDown(client.dispose);
 
-        await client.from('profile_follows').insert({'follower_id': 'user-1', 'followed_id': 'user-3'});
+        await client.from('profile_follows').insert({
+          'follower_id': 'user-1',
+          'followed_id': 'user-3',
+        });
 
         expect(requests.single.method, 'POST');
         final body = jsonDecode(requests.single.body) as Map<String, dynamic>;
@@ -358,24 +434,32 @@ void main() {
         expect(body['followed_id'], 'user-3');
       });
 
-test('prevents self-follow via check constraint', () async {
-      final requests = <http.Request>[];
-      final client = createMockClient(
-        requests: requests,
-        responder: (request) => http.Response(
-          jsonEncode({'code': '23514', 'message': 'check constraint "profile_follows_follower_id_followed_id_check" violated'}),
-          400,
-          headers: {'content-type': 'application/json'},
-          request: request,
-        ),
-      );
-      addTearDown(client.dispose);
+      test('prevents self-follow via check constraint', () async {
+        final requests = <http.Request>[];
+        final client = createMockClient(
+          requests: requests,
+          responder: (request) => http.Response(
+            jsonEncode({
+              'code': '23514',
+              'message': 'check constraint "profile_follows_follower_id_followed_id_check" violated',
+            }),
+            400,
+            headers: {'content-type': 'application/json'},
+            request: request,
+          ),
+        );
+        addTearDown(client.dispose);
 
-      await expectLater(
-        client.from('profile_follows').insert({'follower_id': 'user-1', 'followed_id': 'user-1'}),
-        throwsA(isA<PostgrestException>().having((e) => e.code, 'code', '23514')),
-      );
-    });
+        await expectLater(
+          client.from('profile_follows').insert({
+            'follower_id': 'user-1',
+            'followed_id': 'user-1',
+          }),
+          throwsA(
+            isA<PostgrestException>().having((e) => e.code, 'code', '23514'),
+          ),
+        );
+      });
 
       test('allows user to delete their follow', () async {
         final requests = <http.Request>[];
@@ -385,41 +469,64 @@ test('prevents self-follow via check constraint', () async {
         );
         addTearDown(client.dispose);
 
-        await client.from('profile_follows').delete().eq('follower_id', 'user-1').eq('followed_id', 'user-2');
+        await client
+            .from('profile_follows')
+            .delete()
+            .eq('follower_id', 'user-1')
+            .eq('followed_id', 'user-2');
 
         expect(requests.single.method, 'DELETE');
       });
     });
 
     group('question_comments', () {
-test('allows public read of visible comments on published exams', () async {
-      final requests = <http.Request>[];
-      final client = createMockClient(
-        requests: requests,
-        responder: (request) => http.Response(
-          jsonEncode([
-            {'id': 'c1', 'question_id': 'q1', 'author_id': 'user-1', 'body': 'Comentário', 'status': 'visible'},
-          ]),
-          200,
-          headers: {'content-type': 'application/json'},
-          request: request,
-        ),
+      test(
+        'allows public read of visible comments on published exams',
+        () async {
+          final requests = <http.Request>[];
+          final client = createMockClient(
+            requests: requests,
+            responder: (request) => http.Response(
+              jsonEncode([
+                {
+                  'id': 'c1',
+                  'question_id': 'q1',
+                  'author_id': 'user-1',
+                  'body': 'Comentário',
+                  'status': 'visible',
+                },
+              ]),
+              200,
+              headers: {'content-type': 'application/json'},
+              request: request,
+            ),
+          );
+          addTearDown(client.dispose);
+
+          final response = await client
+              .from('question_comments')
+              .select()
+              .eq('question_id', 'q1')
+              .eq('status', 'visible');
+
+          expect(response, hasLength(1));
+          expect(requests.single.url.queryParameters['question_id'], 'eq.q1');
+          expect(requests.single.url.queryParameters['status'], 'eq.visible');
+        },
       );
-      addTearDown(client.dispose);
-
-      final response = await client.from('question_comments').select().eq('question_id', 'q1').eq('status', 'visible');
-
-      expect(response, hasLength(1));
-      expect(requests.single.url.queryParameters['question_id'], 'eq.q1');
-      expect(requests.single.url.queryParameters['status'], 'eq.visible');
-    });
 
       test('allows authenticated user to insert visible comment', () async {
         final requests = <http.Request>[];
         final client = createMockClient(
           requests: requests,
           responder: (request) => http.Response(
-            jsonEncode({'id': 'c-new', 'question_id': 'q1', 'author_id': 'user-1', 'body': 'Novo comentário', 'status': 'visible'}),
+            jsonEncode({
+              'id': 'c-new',
+              'question_id': 'q1',
+              'author_id': 'user-1',
+              'body': 'Novo comentário',
+              'status': 'visible',
+            }),
             201,
             headers: {'content-type': 'application/json'},
             request: request,
@@ -427,7 +534,12 @@ test('allows public read of visible comments on published exams', () async {
         );
         addTearDown(client.dispose);
 
-        await client.from('question_comments').insert({'question_id': 'q1', 'author_id': 'user-1', 'body': 'Novo', 'status': 'visible'});
+        await client.from('question_comments').insert({
+          'question_id': 'q1',
+          'author_id': 'user-1',
+          'body': 'Novo',
+          'status': 'visible',
+        });
 
         expect(requests.single.method, 'POST');
         final body = jsonDecode(requests.single.body) as Map<String, dynamic>;
@@ -448,7 +560,10 @@ test('allows public read of visible comments on published exams', () async {
         );
         addTearDown(client.dispose);
 
-        await client.from('question_comments').update({'body': 'Atualizado'}).eq('id', 'c1');
+        await client
+            .from('question_comments')
+            .update({'body': 'Atualizado'})
+            .eq('id', 'c1');
 
         expect(requests.single.method, 'PATCH');
       });
@@ -466,7 +581,10 @@ test('allows public read of visible comments on published exams', () async {
         );
         addTearDown(client.dispose);
 
-        await client.from('question_comments').update({'status': 'deleted'}).eq('id', 'c1');
+        await client
+            .from('question_comments')
+            .update({'status': 'deleted'})
+            .eq('id', 'c1');
 
         expect(requests.single.method, 'PATCH');
         final body = jsonDecode(requests.single.body) as Map<String, dynamic>;
@@ -503,7 +621,10 @@ test('allows public read of visible comments on published exams', () async {
         );
         addTearDown(client.dispose);
 
-        final response = await client.from('comment_votes').select().eq('comment_id', 'c1');
+        final response = await client
+            .from('comment_votes')
+            .select()
+            .eq('comment_id', 'c1');
 
         expect(response, hasLength(1));
       });
@@ -521,7 +642,10 @@ test('allows public read of visible comments on published exams', () async {
         );
         addTearDown(client.dispose);
 
-        await client.from('comment_votes').insert({'comment_id': 'c1', 'user_id': 'user-1'});
+        await client.from('comment_votes').insert({
+          'comment_id': 'c1',
+          'user_id': 'user-1',
+        });
 
         expect(requests.single.method, 'POST');
         final body = jsonDecode(requests.single.body) as Map<String, dynamic>;
@@ -536,7 +660,11 @@ test('allows public read of visible comments on published exams', () async {
         );
         addTearDown(client.dispose);
 
-        await client.from('comment_votes').delete().eq('comment_id', 'c1').eq('user_id', 'user-1');
+        await client
+            .from('comment_votes')
+            .delete()
+            .eq('comment_id', 'c1')
+            .eq('user_id', 'user-1');
 
         expect(requests.single.method, 'DELETE');
       });

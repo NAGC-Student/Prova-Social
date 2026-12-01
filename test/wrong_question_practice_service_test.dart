@@ -52,7 +52,11 @@ void main() {
           answers: const {'recurring': 1, 'recent': 1},
           finishedAt: firstAttempt,
         ),
-        result(exam: source, answers: const {'recurring': 1}, finishedAt: secondAttempt),
+        result(
+          exam: source,
+          answers: const {'recurring': 1},
+          finishedAt: secondAttempt,
+        ),
       ],
       request: const WrongQuestionPracticeRequest(questionLimit: 2),
       generatedAt: secondAttempt,
@@ -113,8 +117,16 @@ void main() {
     final source = exam(questions: [question('learned', 'História')]);
     final outcome = service.generate(
       history: [
-        result(exam: source, answers: const {'learned': 1}, finishedAt: firstAttempt),
-        result(exam: source, answers: const {'learned': 0}, finishedAt: secondAttempt),
+        result(
+          exam: source,
+          answers: const {'learned': 1},
+          finishedAt: firstAttempt,
+        ),
+        result(
+          exam: source,
+          answers: const {'learned': 0},
+          finishedAt: secondAttempt,
+        ),
       ],
       request: const WrongQuestionPracticeRequest(questionLimit: 1),
     );
@@ -133,7 +145,11 @@ void main() {
     );
     final outcome = service.generate(
       history: [
-        result(exam: source, answers: const {'wrong': 1}, finishedAt: firstAttempt),
+        result(
+          exam: source,
+          answers: const {'wrong': 1},
+          finishedAt: firstAttempt,
+        ),
       ],
       request: const WrongQuestionPracticeRequest(questionLimit: 2),
     );
@@ -148,7 +164,11 @@ void main() {
     final source = exam(questions: [question('correct', 'Biologia')]);
     final outcome = service.generate(
       history: [
-        result(exam: source, answers: const {'correct': 0}, finishedAt: firstAttempt),
+        result(
+          exam: source,
+          answers: const {'correct': 0},
+          finishedAt: firstAttempt,
+        ),
       ],
       request: const WrongQuestionPracticeRequest(questionLimit: 1),
     );
