@@ -7,12 +7,52 @@ nivel: {correcao: 0, testes: 0, acoplamento: 0, clareza: 0, seguranca: 0, robust
 fonte_codigo: [test/, qa/, .github/workflows/flutter-ci.yml]
 sha: 1a2b3c4d5e6f7890abcdef1234567890abcdef12
 confianca: alta
-atualizado: 2026-11-11
+atualizado: 2026-12-01
 ---
 
 # Qualidade e Validação Atual
 
-## Gate local
+## Validação mais recente — 2026-12-01
+
+Os resultados Flutter abaixo foram medidos em 2026-11-30 no mesmo checkout;
+esta rodada alterou somente o pacote Python do corpus e documentação.
+
+Medida neste checkout após correções dos hashes, bootstrap PDFium e isolamento
+dos probes que dependem do corpus local:
+
+- `flutter analyze`: sem issues.
+- `flutter test`: **561 aprovados, 4 pulados**. Os pulos são o benchmark do
+  corpus não provisionado, ausência dos PDFs ESA, o probe ESA opt-in e o fixture
+  ITA ausente. O fluxo ITA também foi executado com PDF cujo SHA-256 confere
+  com o manifesto e passou antes da remoção do arquivo temporário.
+- Passaram os testes do sintético (80 questões), VUNESP 2024 (80 questões,
+  alternativas visuais e páginas fonte), ENEM 2025 (90 questões) e extração de
+  alternativas visuais. Os fingerprints do parser foram revisados e atualizados;
+  continuam sendo fingerprints de código, não ground truth de extração.
+- `python3 tool/test_docs_links.py`: **268 arquivos**, 1.854 links relativos e
+  621 wikilinks, sem problemas. `git diff --check`: passou.
+- `pytest -q` no pacote `knowledge-base/Corpus/prova-social-corpus`: **55
+  aprovados** em ambiente virtual temporário. A restrição `PyMuPDF>=1.24,<2`
+  evitou a resolução para PyMuPDF 2.x e seu extra `onnxruntime`.
+- A suíte Python revelou associação incorreta de imagens/tabelas: `_linear_items`
+  enfileirava assets antes de todo o texto da página. Corrigido para preservar a
+  ordem dos blocos; o benchmark sintético voltou a **1,0**. Isso valida apenas a
+  fixture sintética, não extração de provas reais.
+- `ruff format --check` e lint focado no parser alterado passaram. A verificação
+  Ruff ampla ainda aponta 26 achados no pacote Python, incluindo imports e
+  anotações em módulos fora do escopo desta correção.
+- O ground truth autorizado para provas reais e a versão reproduzível do
+  sub-repositório do corpus seguem pendentes. Os 23 vínculos verificados não
+  medem fidelidade da extração.
+- O probe ESA foi tornado opt-in e grava saída em `build/qa/esa-2024-extract.txt`.
+  Não foi possível medir sua duração nem validar seu texto: o PDF não está
+  disponível localmente e o endpoint oficial falhou por TLS/DNS. Não declarar
+  esse caminho validado até executá-lo com fonte e hash confirmados.
+- O gate global de formatação não foi reexecutado; os arquivos Dart alterados
+  nesta rodada foram formatados. Builds em aparelho e testes OCR nativo também
+  não foram executados.
+
+## Baseline histórico — 2026-11-11
 
 Medido em 2026-11-11 (SHA `1a2b3c4`, branch `feat/adrs-2026-11`,
 worktree com alterações locais):
@@ -102,13 +142,17 @@ precisão. O runner Linux não verifica OCR nativo nem preservação visual.
 
 ## Suíte completa
 
-- **502 testes aprovados, 1 ignorado, 4 falhas** (fixtures não versionadas).
+- **Estado Flutter: 561 testes aprovados, 4 ignorados** (resultado medido em
+  2026-11-30, descrito acima).
+- O pacote Python do corpus passou em **55 testes** em 2026-12-01. O benchmark
+  sintético voltou a 1,0 após corrigir a associação de assets; provas reais
+  continuam sem ground truth autorizado.
+- No baseline histórico de 2026-11-11: **502 testes aprovados, 1 ignorado e 4
+  falhas** por fixtures não versionadas.
 - Testes de caracterização migrados (40/40): `attempt_draft_store_test.dart`,
   `attempt_repository_test.dart`, `attempt_sync_service_test.dart`,
   `draft_resume_characterization_test.dart`.
 - Core tests: content_version, import_quality_gate, bancas_import — todos passam.
-- 13 falhas remanescentes em arquivos de teste ainda usando API `int` key
-  (migração separada, P2-1).
 
 ## Não verificado
 

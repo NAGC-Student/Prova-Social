@@ -84,7 +84,7 @@ class AttemptDraftStore {
       await _storage.write(
         _key(examId),
         jsonEncode({
-          'answers': draft.answers.map((key, value) => MapEntry('$key', value)),
+          'answers': draft.answers.map((key, value) => MapEntry(key, value)),
           'review': draft.review.toList(),
           'current': draft.current,
           'elapsedSeconds': draft.elapsedSeconds,

@@ -46,3 +46,23 @@ SHA-256, resultados por documento e evidências dos metadados. Na execução de
 
 Essa amostra representa apenas a ESA; não deve ser apresentada como precisão
 multibanca nem como aprovação integral do parser.
+
+## Probes locais de importação
+
+O fluxo ITA em `test/ita_scanned_ocr_flow_test.dart` usa o PDF local indicado
+em `qa/corpus_manifest.json`, valida o SHA-256 e é pulado quando o arquivo não
+está preparado. `python3 qa/update_corpus.py` baixa os documentos do manifesto
+para `build/qa/military-exams`; os PDFs permanecem locais e ignorados pelo Git.
+
+O probe detalhado da ESA é diagnóstico e não roda na suíte padrão. Com o PDF
+preparado, execute:
+
+```bash
+PROVA_SOCIAL_RUN_ESA_PROBE=1 \
+  flutter test test/esa_extract_probe_test.dart --timeout 10m
+```
+
+O texto extraído é salvo em `build/qa/esa-2024-extract.txt`, em vez de ser
+impresso integralmente no runner. A execução deve ser repetida após validar a
+origem e o hash do PDF; contagem e ordem de questões, isoladamente, não são
+ground truth de extração.

@@ -76,10 +76,7 @@ class _ReviewPageState extends State<ReviewPage> {
               runSpacing: 8,
               children: [
                 _Count(label: 'Certas', value: result.correct),
-                _Count(
-                  label: 'Erradas',
-                  value: result.wrongQuestionIds.length,
-                ),
+                _Count(label: 'Erradas', value: result.wrongQuestionIds.length),
                 _Count(label: 'Em branco', value: result.unanswered),
                 if (noKey > 0) _Count(label: 'Sem gabarito', value: noKey),
                 _Count(label: 'Exibidas', value: visibleIds.length),
@@ -99,9 +96,14 @@ class _ReviewPageState extends State<ReviewPage> {
                     itemCount: visibleIds.length,
                     itemBuilder: (context, listIndex) {
                       final questionId = visibleIds[listIndex];
-                      final question = result.versionedQuestions
-                          .firstWhere((q) => q.id == questionId);
-                      final questionNumber = result.versionedQuestions.indexWhere((q) => q.id == questionId) + 1;
+                      final question = result.versionedQuestions.firstWhere(
+                        (q) => q.id == questionId,
+                      );
+                      final questionNumber =
+                          result.versionedQuestions.indexWhere(
+                            (q) => q.id == questionId,
+                          ) +
+                          1;
                       final selected = result.answers[questionId];
                       final isCorrect =
                           selected != null && selected == question.correctIndex;

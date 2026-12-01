@@ -3,8 +3,6 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:prova_social/core/import/imported_document.dart';
-import 'package:prova_social/core/import/question_parser.dart' as parser;
 import 'package:prova_social/core/import/visual_document_engine/visual_document_engine.dart';
 
 void main() {

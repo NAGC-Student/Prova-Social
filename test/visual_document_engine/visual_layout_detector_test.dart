@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:prova_social/core/import/visual_document_engine/detect/visual_layout_detector.dart';

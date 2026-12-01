@@ -455,7 +455,7 @@ PendingAttempt _pendingFromJson(Map<String, dynamic> json) => PendingAttempt(
 Map<String, dynamic> _submissionToJson(AttemptSubmission value) => {
   'clientAttemptId': value.clientAttemptId,
   'exam': _examToJson(value.exam),
-  'answers': value.answers.map((key, value) => MapEntry('$key', value)),
+  'answers': value.answers.map((key, value) => MapEntry(key, value)),
   'review': value.markedForReview.toList(),
   'durationSeconds': value.durationSeconds,
   'finishedAt': value.finishedAt.toIso8601String(),

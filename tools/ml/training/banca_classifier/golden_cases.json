@@ -1,0 +1,225 @@
+# Golden Cases Compartilhados — BancaInputWindowBuilder
+
+Este arquivo define casos de teste que devem produzir resultados idênticos
+tanto na implementação Python (treino) quanto na Dart (inferência). Usar como
+oráculo para testes de equivalência.
+
+Formato de cada caso:
+- pages: lista de strings brutas (uma por página)
+- max_pages, max_chars: limites da janela
+- expected: {text, pages_used, chars_used, stop_reason}
+
+chars_used conta code points Unicode (Python: len(str), Dart: runes.length)
+incluindo separadores '\n\n' efetivamente inseridos.
+
+max_chars = 20 (exceto quando informado), max_pages = 5.
+
+## Caso 1: Limite atingido exatamente no fim de uma página
+
+pages: ["ABCDEFGHIJ", "KLMNOPQRST"]
+max_chars: 10
+expected:
+  text: "ABCDEFGHIJ"
+  pages_used: 1
+  chars_used: 10
+  stop_reason: "chars"
+
+## Caso 2: Limite atingido no meio de uma página
+
+pages: ["ABCDEFGHIJKLMNOPQRST"]
+max_chars: 10
+expected:
+  text: "ABCDEFGHIJ"
+  pages_used: 1
+  chars_used: 10
+  stop_reason: "chars"
+
+## Caso 3: Limite atingido simultaneamente com max_pages
+
+pages: ["AAAA", "BBBB", "CCCC", "DDDD", "EEEE"]
+max_chars: 1000
+max_pages: 5
+expected:
+  text: "AAAA\n\nBBBB\n\nCCCC\n\nDDDD\n\nEEEE"
+  pages_used: 5
+  chars_used: 24
+  stop_reason: "pages"
+
+## Caso 4: Página vazia entre duas páginas válidas
+
+pages: ["AAAA", "", "BBBB"]
+max_chars: 1000
+expected:
+  text: "AAAA\n\nBBBB"
+  pages_used: 2
+  chars_used: 10
+  stop_reason: "end_of_document"
+
+## Caso 5: Separador consumindo os últimos caracteres disponíveis
+
+pages: ["ABCDEFGH", "IJKL"]
+max_chars: 10
+expected:
+  text: "ABCDEFGH\n\n"
+  pages_used: 1
+  chars_used: 10
+  stop_reason: "chars"
+
+Explicação: após a primeira página (8 cp), restam 2. O separador '\n\n' (2 cp)
+é inserido, atingindo exatamente 10. Não cabe nada da segunda página.
+stop_reason = chars.
+
+## Caso 6: Documento terminando exatamente no limite
+
+pages: ["ABCDEFGHIJ"]
+max_chars: 10
+expected:
+  text: "ABCDEFGHIJ"
+  pages_used: 1
+  chars_used: 10
+  stop_reason: "chars"
+
+## Caso 7: Caracteres acentuados (ç, ã, é, ü)
+
+pages: ["ça va bien", "étape ümlaut"]
+max_chars: 1000
+expected:
+  text: "ça va bien\n\nétape ümlaut"
+  pages_used: 2
+  chars_used: 22
+  stop_reason: "end_of_document"
+
+Explicação: "ça va bien" = 10 cp, '\n\n' = 2 cp, "étape ümlaut" = 12 cp.
+Total = 24 cp. (Cada char acentuado conta 1 code point em NFC.)
+
+## Caso 8: Símbolos matemáticos (∑, ∫, ≠, ≤, ≥, ±)
+
+pages: ["∑ ∫ ≠ ≤ ≥ ±"]
+max_chars: 1000
+expected:
+  text: "∑ ∫ ≠ ≤ ≥ ±"
+  pages_used: 1
+  chars_used: 13
+  stop_reason: "end_of_document"
+
+## Caso 9: Múltiplos espaços e tabs
+
+pages: ["A   B\tC", "D  E"]
+max_chars: 1000
+expected:
+  text: "A B C\n\nD E"
+  pages_used: 2
+  chars_used: 11
+  stop_reason: "end_of_document"
+
+## Caso 10: Quebras de linha (\n, \r\n, \r)
+
+pages: ["linha1\nlinha2\r\nlinha3\rlinha4"]
+max_chars: 1000
+expected:
+  text: "linha1\nlinha2\nlinha3\nlinha4"
+  pages_used: 1
+  chars_used: 28
+  stop_reason: "end_of_document"
+
+## Caso 11: Cabeçalhos repetidos
+
+pages: ["CABECALHO REPETIDO\nConteudo A", "CABECALHO REPETIDO\nConteudo B"]
+max_chars: 1000
+expected:
+  text: "CABECALHO REPETIDO\nConteudo A\n\nCABECALHO REPETIDO\nConteudo B"
+  pages_used: 2
+  chars_used: 60
+  stop_reason: "end_of_document"
+
+O normalizador NÃO remove cabeçalhos repetidos cegamente (apenas normaliza).
+
+## Caso 12: Texto OCR corrompido (l vs 1, O vs 0)
+
+pages: ["l1O0", "1l0O"]
+max_chars: 1000
+expected:
+  text: "l1O0\n\n1l0O"
+  pages_used: 2
+  chars_used: 10
+  stop_reason: "end_of_document"
+
+## Caso 13: Páginas vazias ou só whitespace
+
+pages: ["   ", "\t\n", "AAAA", "", "BBBB"]
+max_chars: 1000
+expected:
+  text: "AAAA\n\nBBBB"
+  pages_used: 2
+  chars_used: 10
+  stop_reason: "end_of_document"
+
+## Caso 14: Unicode NFC vs NFD
+
+pages: ["\u00e9", "\u0065\u0301"]
+max_chars: 1000
+expected:
+  text: "\u00e9\n\n\u00e9"
+  pages_used: 2
+  chars_used: 4
+  stop_reason: "end_of_document"
+
+Ambos se normalizam para NFC: '\u00e9' (1 code point cada).
+
+## Caso 15: Emojis, caracteres suplementares, acentos compostos
+
+pages: ["\u1F600 \u00e9", "\U0001F600\u00e9"]
+max_chars: 1000
+expected:
+  text: "\u1F600 \u00e9\n\n\u00e9"
+  pages_used: 2
+  chars_used: 5
+  stop_reason: "end_of_document"
+
+Nota: emoji \U0001F600 conta 1 code point (surrogate pair em UTF-16, 1 CP).
+
+## Caso 16: Limite exato de caracteres com separador terminal não permitido
+
+pages: ["ABCDEFGHI", "JK"]
+max_chars: 11
+expected:
+  text: "ABCDEFGHI\n\n"
+  pages_used: 1
+  chars_used: 11
+  stop_reason: "chars"
+
+Após primeira página (9 cp), restam 2. Separador '\n\n' (2 cp) preenche
+exatamente. Segunda página não entra. stop_reason = chars.
+
+## Caso 17: Documento vazio
+
+pages: ["", "", ""]
+max_chars: 1000
+expected:
+  text: ""
+  pages_used: 0
+  chars_used: 0
+  stop_reason: "end_of_document"
+
+## Caso 18: Lista de páginas vazia
+
+pages: []
+max_chars: 1000
+expected:
+  text: ""
+  pages_used: 0
+  chars_used: 0
+  stop_reason: "end_of_document"
+
+## Caso 19: Truncamento no meio da página com separador já inserido
+
+pages: ["AAAA", "BBBBBBBBBBBBBBBBBBBB"]
+max_chars: 14
+expected:
+  text: "AAAA\n\nBBBBBBBB"
+  pages_used: 2
+  chars_used: 14
+  stop_reason: "chars"
+
+Explicação: "AAAA" (4 cp) + '\n\n' (2 cp) = 6 cp. Restam 8 cp da segunda.
+Total = 14 cp. Segunda página parcialmente usada -> conta como página usada.

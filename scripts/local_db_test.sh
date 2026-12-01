@@ -69,6 +69,13 @@ grant usage on schema auth to anon, authenticated;
 grant execute on function auth.uid() to anon, authenticated;
 SQL
 
+# Match Supabase's extension schema so SECURITY DEFINER functions resolve
+# extension functions with an explicit, fixed schema.
+psql "$test_uri" -v ON_ERROR_STOP=1 <<'SQL'
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
+SQL
+
 # Minimal local Supabase Storage compatibility. The migrations create bucket
 # policies and insert the bucket; no table grants are added here, so this stub
 # does not emulate Storage behavior.
@@ -117,6 +124,10 @@ done
 echo "Executando testes do schema social e de pacotes"
 psql "$test_uri" -v ON_ERROR_STOP=1 \
   -f "$repo_dir/supabase/tests/social_schema.sql"
+
+echo "Executando testes de hardening do banco"
+psql "$test_uri" -v ON_ERROR_STOP=1 \
+  -f "$repo_dir/supabase/tests/db_hardening.sql"
 
 echo "Executando testes SQL sequenciais, RLS e rollback"
 psql "$test_uri" -v ON_ERROR_STOP=1 \

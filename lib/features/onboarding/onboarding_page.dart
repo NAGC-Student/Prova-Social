@@ -385,7 +385,7 @@ class _OnboardingIllustration extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Icon(Icons.menu_book_rounded, color: brand),
+                BrandIcon(size: 24, color: brand),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(

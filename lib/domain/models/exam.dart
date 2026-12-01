@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:crypto/crypto.dart';
 
 enum QuestionType { objective, discursive }
@@ -51,7 +52,8 @@ class Question {
 
   bool get isDiscursive => type == QuestionType.discursive;
   bool get isObjective => type == QuestionType.objective;
-  bool get hasCorrectAnswer => correctIndex != null &&
+  bool get hasCorrectAnswer =>
+      correctIndex != null &&
       correctIndex! >= 0 &&
       correctIndex! < options.length;
 
@@ -100,10 +102,8 @@ class Question {
     return sha256.convert(utf8.encode(data)).toString();
   }
 
-  Question withContentHash() => copyWith(
-    contentHash: computeContentHash(),
-    version: version + 1,
-  );
+  Question withContentHash() =>
+      copyWith(contentHash: computeContentHash(), version: version + 1);
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -128,7 +128,8 @@ class Question {
     statement: json['statement'] as String? ?? '',
     options: List<String>.from(json['options'] as List? ?? const []),
     correctIndex: json['correctIndex'] as int?,
-    media: (json['media'] as List?)
+    media:
+        (json['media'] as List?)
             ?.map((m) => QuestionMedia.fromJson(Map<String, dynamic>.from(m)))
             .toList() ??
         const [],
@@ -228,11 +229,13 @@ class ExamVersion {
     id: json['id'] as String? ?? '',
     examId: json['examId'] as String? ?? '',
     contentHash: json['contentHash'] as String? ?? '',
-    questions: (json['questions'] as List?)
+    questions:
+        (json['questions'] as List?)
             ?.map((q) => Question.fromJson(Map<String, dynamic>.from(q)))
             .toList() ??
         const [],
-    createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now(),
+    createdAt:
+        DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now(),
     description: json['description'] as String?,
   );
 }
@@ -313,10 +316,14 @@ class Exam {
   );
 
   ExamVersion createVersion({String? description}) {
-    final questionsWithHash = questions.map((q) => q.withContentHash()).toList();
-    final contentHash = sha256.convert(
-      utf8.encode(questionsWithHash.map((q) => q.contentHash).join()),
-    ).toString();
+    final questionsWithHash = questions
+        .map((q) => q.withContentHash())
+        .toList();
+    final contentHash = sha256
+        .convert(
+          utf8.encode(questionsWithHash.map((q) => q.contentHash).join()),
+        )
+        .toString();
     return ExamVersion(
       id: 'ver-${DateTime.now().microsecondsSinceEpoch}',
       examId: id,
@@ -329,10 +336,7 @@ class Exam {
 
   Exam withNewVersion({String? description}) {
     final version = createVersion(description: description);
-    return copyWith(
-      currentVersion: version,
-      versions: [...versions, version],
-    );
+    return copyWith(currentVersion: version, versions: [...versions, version]);
   }
 }
 
@@ -365,9 +369,11 @@ class ExamResult {
   List<Question> get versionedQuestions => version?.questions ?? exam.questions;
 
   int get correct => versionedQuestions
-      .where((question) =>
-          question.correctIndex != null &&
-          answers[question.id] == question.correctIndex)
+      .where(
+        (question) =>
+            question.correctIndex != null &&
+            answers[question.id] == question.correctIndex,
+      )
       .length;
 
   int get scorePercent => versionedQuestions.isEmpty
@@ -376,32 +382,37 @@ class ExamResult {
       ? 0
       : (correct / correctableCount * 100).round();
 
-  int get correctableCount => versionedQuestions
-      .where((question) => question.hasCorrectAnswer)
-      .length;
+  int get correctableCount =>
+      versionedQuestions.where((question) => question.hasCorrectAnswer).length;
 
   List<String> get wrongQuestionIds => versionedQuestions
-      .where((question) =>
-          answers[question.id] != null &&
-          question.hasCorrectAnswer &&
-          answers[question.id] != question.correctIndex)
+      .where(
+        (question) =>
+            answers[question.id] != null &&
+            question.hasCorrectAnswer &&
+            answers[question.id] != question.correctIndex,
+      )
       .map((q) => q.id)
       .toList();
 
   /// Backward compatibility: returns positional indices of wrong questions.
   @Deprecated('Use wrongQuestionIds instead')
   List<int> get wrongQuestionIndices => versionedQuestions
-      .where((question) =>
-          answers[question.id] != null &&
-          question.hasCorrectAnswer &&
-          answers[question.id] != question.correctIndex)
+      .where(
+        (question) =>
+            answers[question.id] != null &&
+            question.hasCorrectAnswer &&
+            answers[question.id] != question.correctIndex,
+      )
       .map((q) => versionedQuestions.indexOf(q))
       .toList();
 
   Exam? get wrongQuestionsExam {
     final wrongIds = wrongQuestionIds;
     if (wrongIds.isEmpty) return null;
-    final wrongQuestions = versionedQuestions.where((q) => wrongIds.contains(q.id)).toList();
+    final wrongQuestions = versionedQuestions
+        .where((q) => wrongIds.contains(q.id))
+        .toList();
     return Exam(
       id: 'local-review-${finishedAt.microsecondsSinceEpoch}',
       isLocal: true,

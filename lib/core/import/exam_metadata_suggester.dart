@@ -1,3 +1,4 @@
+/// Resultado da sugestão de metadados de exame.
 class ExamMetadataSuggestion {
   const ExamMetadataSuggestion({
     this.title,
@@ -8,6 +9,9 @@ class ExamMetadataSuggestion {
     this.instance,
     this.evidencePages = const {},
     this.evidenceSources = const {},
+    this.mlProbability,
+    this.mlCalibrationStatus,
+    this.needsReview,
   });
 
   final String? title;
@@ -18,6 +22,9 @@ class ExamMetadataSuggestion {
   final String? instance;
   final Map<String, int> evidencePages;
   final Map<String, String> evidenceSources;
+  final double? mlProbability;
+  final String? mlCalibrationStatus;
+  final bool? needsReview;
 
   List<String> get fieldsNeedingAttention => [
     for (final field in const [
@@ -42,12 +49,12 @@ class ExamMetadataSuggestion {
     },
     'evidence': {
       for (final field in evidenceSources.keys)
-        field: {
-          'source': evidenceSources[field],
-          'page': ?evidencePages[field],
-        },
+        field: {'source': evidenceSources[field], 'page': evidencePages[field]},
     },
     'fieldsNeedingAttention': fieldsNeedingAttention,
+    'ml_probability': mlProbability,
+    'ml_calibration_status': mlCalibrationStatus,
+    'needs_review': needsReview,
   };
 }
 
@@ -86,9 +93,6 @@ final _boardSignatures = <_MetadataSignature>[
   _MetadataSignature('NUPECE', RegExp(r'\bnupece\b')),
   _MetadataSignature('COMPERVE', RegExp(r'\bcomperve\b')),
   _MetadataSignature('IBADE', RegExp(r'\bibade\b')),
-  // The ENEM is organised by INEP. The exam name is printed on the sheet, so
-  // the organizer is the evidence-backed banca even when the acronym itself is
-  // only present in the watermark.
   _MetadataSignature(
     'INEP',
     RegExp(
@@ -96,8 +100,6 @@ final _boardSignatures = <_MetadataSignature>[
       r'enem\s*20\d{2}|enem20\d{2}',
     ),
   ),
-  // Military admission exams publish the school/academy as the exam identity,
-  // matching the corpus manifest. The institution keeps the full name.
   _MetadataSignature(
     'ITA',
     RegExp(r'\binstituto tecnologico de aeronautica\b|\bvestibular ita\b'),
@@ -121,8 +123,6 @@ final _boardSignatures = <_MetadataSignature>[
     'EsPCEx',
     RegExp(r'\bescola preparatoria de cadetes do exercito\b|\bespcex\b'),
   ),
-  // The IME cover names its exam committee instead of the school. In the
-  // audited corpus that phrase appears only in the three IME papers.
   _MetadataSignature(
     'IME',
     RegExp(
@@ -180,12 +180,12 @@ final _institutionSignatures = <_MetadataSignature>[
     ),
   ),
   _MetadataSignature(
-    'Agência Nacional de Mineração (ANM)',
-    RegExp(r'\bcebraspe\s+anm\b'),
-  ),
-  _MetadataSignature(
     'Agência Espacial Brasileira (AEB)',
     RegExp(r'agencia espacial brasileira'),
+  ),
+  _MetadataSignature(
+    'Agência Nacional de Mineração (ANM)',
+    RegExp(r'\bcebraspe\s+anm\b'),
   ),
   _MetadataSignature(
     'Universidade de São Paulo (USP)',
@@ -197,13 +197,134 @@ final _institutionSignatures = <_MetadataSignature>[
   ),
   _MetadataSignature(
     'Assembleia Legislativa do Estado do Maranhão (ALEMA)',
-    RegExp(r'assembleia legislativ[oa] do (?:estado do )?maranhao'),
+    RegExp(
+      r'\bassembleia legislativa do estado do maranhao\b|'
+      r'\bassembleia legislativa do maranhao\b',
+    ),
   ),
 ];
 
+final _categorySignatures = <_MetadataSignature>[
+  _MetadataSignature(
+    'Exame nacional',
+    RegExp(r'^(?:exame nacional do ensino medio|enem\s*20\d{2}|enem20\d{2})'),
+  ),
+  _MetadataSignature(
+    'Concurso de admissão',
+    RegExp(r'^(?:concurso|exame|exames) de admissao\b'),
+  ),
+  _MetadataSignature(
+    'Concurso público',
+    RegExp(r'^(?:concurso publico|concurso para provimento)\b'),
+  ),
+  _MetadataSignature(
+    'Vestibular',
+    RegExp(
+      r'^(?:concurso vestibular|vestibular(?:\s|$)|'
+      r'(?:unicamp|fuvest)\s+vestibular(?:\s|$))',
+    ),
+  ),
+  _MetadataSignature('Processo seletivo', RegExp(r'^processo seletivo\b')),
+];
+
+/// Normaliza texto para comparação e extração.
+String _normalize(String text) {
+  text = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+  text = text.replaceAll('\u2028', '\n').replaceAll('\u2029', '\n');
+  text = text.toLowerCase();
+
+  for (final entry in {
+    'ﬀ': 'ff',
+    'ﬁ': 'fi',
+    'ﬂ': 'fl',
+    'ﬃ': 'ffi',
+    'ﬄ': 'ffl',
+    'ﬅ': 'st',
+    'ﬆ': 'st',
+    'Ĳ': 'IJ',
+    'ĳ': 'ij',
+    'œ': 'oe',
+    'Œ': 'OE',
+    'Æ': 'AE',
+    'æ': 'ae',
+    '‘': "'",
+    '’': "'",
+    '‚': "'",
+    '‛': "'",
+    '“': '"',
+    '”': '"',
+    '„': '"',
+    '…': '...',
+    '™': 'TM',
+    '‐': '-',
+    '‑': '-',
+    '‒': '-',
+    '–': '-',
+    '—': '-',
+    '―': '-',
+    '−': '-',
+    '➖': '-',
+  }.entries) {
+    text = text.replaceAll(entry.key, entry.value);
+  }
+
+  text = text.replaceAll('\u00ad', '');
+  text = text.replaceAll(RegExp(r'[\u200b\u200c\u200d\u2060\ufeff]'), '');
+  text = text.replaceAll(
+    RegExp(r'[\u00a0\u2007\u202f\u2009\u200a\u2002\u2003\u2004\u2005\u2006]'),
+    ' ',
+  );
+  text = text.replaceAll(
+    RegExp(r'[\u0001-\u0008\u000b\f\u000e-\u001f\u007f]'),
+    '',
+  );
+  text = text.replaceAll(RegExp(r'[ \t]+'), ' ');
+  text = text
+      .split('\n')
+      .map((line) => line.replaceAll(RegExp(r'[ \t]+'), ' ').trimRight())
+      .join('\n');
+  text = text.replaceAll(RegExp(r'\n{3,}'), '\n\n');
+
+  for (final entry in {
+    'á': 'a',
+    'à': 'a',
+    'â': 'a',
+    'ã': 'a',
+    'ä': 'a',
+    'é': 'e',
+    'è': 'e',
+    'ê': 'e',
+    'ë': 'e',
+    'í': 'i',
+    'ì': 'i',
+    'î': 'i',
+    'ï': 'i',
+    'ó': 'o',
+    'ò': 'o',
+    'ô': 'o',
+    'õ': 'o',
+    'ö': 'o',
+    'ú': 'u',
+    'ù': 'u',
+    'û': 'u',
+    'ü': 'u',
+    'ç': 'c',
+    'ª': 'a',
+    'º': 'o',
+  }.entries) {
+    text = text.replaceAll(entry.key, entry.value);
+  }
+
+  return text
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+}
+
 /// Returns only metadata supported by text on the first five document pages.
 /// A filename may suggest a title, but never a board, institution, or year.
-ExamMetadataSuggestion suggestExamMetadata({
+ExamMetadataSuggestion _suggestExamMetadata({
   required String fileName,
   required String firstPageText,
   List<String>? pages,
@@ -283,6 +404,30 @@ ExamMetadataSuggestion suggestExamMetadata({
     instance: instanceMatch?.value,
     evidencePages: Map.unmodifiable(evidencePages),
     evidenceSources: Map.unmodifiable(evidenceSources),
+  );
+}
+
+ExamMetadataSuggestion suggestExamMetadata({
+  required String fileName,
+  required String firstPageText,
+  List<String>? pages,
+}) => _suggestExamMetadata(
+  fileName: fileName,
+  firstPageText: firstPageText,
+  pages: pages,
+);
+
+class ExamMetadataSuggester {
+  const ExamMetadataSuggester();
+
+  ExamMetadataSuggestion suggestExamMetadata({
+    required String fileName,
+    required String firstPageText,
+    List<String>? pages,
+  }) => _suggestExamMetadata(
+    fileName: fileName,
+    firstPageText: firstPageText,
+    pages: pages,
   );
 }
 
@@ -434,27 +579,12 @@ bool _hasSignatureEvidence(
 }
 
 _MetadataMatch? _findCategory(List<String> sourcePages) {
-  const categories = <(String, String)>[
-    (
-      'Exame nacional',
-      r'^(?:exame nacional do ensino medio|enem\s*20\d{2}|enem20\d{2})',
-    ),
-    ('Concurso de admissão', r'^(?:concurso|exame|exames) de admissao\b'),
-    ('Concurso público', r'^(?:concurso publico|concurso para provimento)\b'),
-    (
-      'Vestibular',
-      r'^(?:concurso vestibular|vestibular(?:\s|$)|'
-          r'(?:unicamp|fuvest)\s+vestibular(?:\s|$))',
-    ),
-    ('Processo seletivo', r'^processo seletivo\b'),
-  ];
-
   for (var index = 0; index < sourcePages.length; index++) {
     for (final line in sourcePages[index].split(RegExp(r'\r?\n'))) {
       final normalizedLine = _normalize(line);
-      for (final (category, pattern) in categories) {
-        if (RegExp(pattern).hasMatch(normalizedLine)) {
-          return _MetadataMatch(category, index + 1);
+      for (final signature in _categorySignatures) {
+        if (signature.pattern.hasMatch(normalizedLine)) {
+          return _MetadataMatch(signature.value, index + 1);
         }
       }
     }
@@ -610,7 +740,8 @@ _MetadataMatch? _findInstance(List<String> pages) {
     }
     final booklet = RegExp(
       r'\bcaderno[ \t]+(?:n[oa]?[ \t]*)?([0-9]+|azul|amarelo|branco|rosa|verde|laranja|cinza)\b'
-      r'(?:[ \t]+(azul|amarelo|branco|rosa|verde|laranja|cinza))?',
+      r'(?:[ \t]*(?:\|[ \t]*|[-—–][ \t]*|[ \t]+)'
+      r'(azul|amarelo|branco|rosa|verde|laranja|cinza))?',
     ).firstMatch(page);
     if (booklet != null) {
       parts.add(
@@ -855,18 +986,4 @@ String _cleanTitle(String value) => value
       RegExp(r'\b(c[oó]pia|copy|scan|digitalizado)\b', caseSensitive: false),
       '',
     )
-    .trim();
-
-String _normalize(String value) => value
-    .toLowerCase()
-    .replaceAll(RegExp('[áàâãä]'), 'a')
-    .replaceAll(RegExp('[éèêë]'), 'e')
-    .replaceAll(RegExp('[íìîï]'), 'i')
-    .replaceAll(RegExp('[óòôõö]'), 'o')
-    .replaceAll(RegExp('[úùûü]'), 'u')
-    .replaceAll('ç', 'c')
-    .replaceAll('ª', 'a')
-    .replaceAll('º', 'o')
-    .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
-    .replaceAll(RegExp(r'\s+'), ' ')
     .trim();

@@ -193,7 +193,13 @@ void main() {
     expect(tudoEmBranco.correct, 0);
     expect(tudoEmBranco.wrongQuestionIndices, isEmpty);
     expect(tudoEmBranco.wrongQuestionsExam, isNull);
-    expect(find.text('5'), findsOneWidget);
+    final unansweredCounter = find
+        .ancestor(of: find.text('Em branco'), matching: find.byType(Column))
+        .first;
+    expect(
+      find.descendant(of: unansweredCounter, matching: find.text('5')),
+      findsOneWidget,
+    );
     expect(find.textContaining('Refazer'), findsNothing);
   });
 

@@ -8,17 +8,18 @@ from pathlib import Path
 
 def validate(root: Path) -> list[str]:
     docs = []
+    errors = []
     for path in sorted((root / "datasets" / "normalized" / "auto").glob("*.json")):
         try:
             docs.append(json.loads(path.read_text(encoding="utf-8")))
-        except json.JSONDecodeError:
+        except json.JSONDecodeError as exc:
+            errors.append(f"{path.name}: JSON inválido ({exc})")
             continue
     groups = defaultdict(list)
     for doc in docs:
         group = doc.get("metadata", {}).get("group_id")
         if group:
             groups[group].append(doc)
-    errors = []
     checked = 0
     for group, members in groups.items():
         keys = [d for d in members if d.get("metadata", {}).get("document_type") == "gabarito" and d.get("answer_keys")]
@@ -51,7 +52,8 @@ def validate(root: Path) -> list[str]:
 
 
 if __name__ == "__main__":
-    corpus = Path(sys.argv[1] if len(sys.argv) > 1 else "/home/nikolas/Corpus/prova-social-corpus")
+    default_corpus = Path(__file__).resolve().parents[1] / "knowledge-base/Corpus/prova-social-corpus"
+    corpus = Path(sys.argv[1]) if len(sys.argv) > 1 else default_corpus
     errors = validate(corpus)
     for error in errors:
         print(f"ERRO {error}", file=sys.stderr)

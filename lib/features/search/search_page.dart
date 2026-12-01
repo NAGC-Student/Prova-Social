@@ -7,6 +7,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/backend/exam_repository.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/brand.dart';
+import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/emerald_backdrop.dart';
 import '../../core/widgets/skeleton.dart';
 import '../../core/widgets/source_badge.dart';
@@ -585,6 +587,67 @@ class _SearchPageState extends State<SearchPage> {
     ],
   );
 
+  Widget _buildNoResults() => ListView(
+    padding: const EdgeInsets.all(24),
+    children: [
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          children: [
+            Icon(
+              EmptyStateVariants.noSearchResults.icon,
+              size: 36,
+              color: EmeraldColors.primaryLight,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Nenhum resultado no catálogo.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Não encontramos essa busca no catálogo público. Você pode '
+              'consultar uma fonte oficial; os resultados abrem fora do app.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Confira a origem e a licença antes de importar qualquer material.',
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+      if (_sourceError != null) ...[
+        const SizedBox(height: 12),
+        Text(
+          _sourceError!,
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        ),
+      ],
+      const SizedBox(height: 12),
+      const _SearchSectionHeading(title: 'Pesquisar em fontes oficiais'),
+      const SizedBox(height: 8),
+      for (final source in examSourceDirectory)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: OutlinedButton.icon(
+            onPressed: _openingSource == null
+                ? () => unawaited(_openSource(source))
+                : null,
+            icon: _openingSource == source.name
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.open_in_new_rounded),
+            label: Text(source.name),
+          ),
+        ),
+    ],
+  );
+
   @override
   void dispose() {
     _debounce?.cancel();
@@ -680,174 +743,105 @@ class _SearchPageState extends State<SearchPage> {
                       ],
                     )
                   : _query.isNotEmpty && _results.isEmpty
-                  ? ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
-                      children: [
-                        Text(
-                          'Nenhum resultado no catálogo.',
-                          style: Theme.of(context).textTheme.labelLarge,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Tente outro termo ou procure em uma fonte oficial.',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'A busca pode não encontrar a prova. Confira a origem e a licença antes de compartilhar.',
-                        ),
-                        if (_sourceError != null) ...[
-                          const SizedBox(height: 8),
-                          Text(
-                            _sourceError!,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 8),
-                        for (final source in examSourceDirectory)
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(source.name),
-                            subtitle: Text(
-                              '${source.description} · ${source.domain}',
-                            ),
-                            trailing: _openingSource == source.name
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Icon(Icons.open_in_new),
-                            onTap: _openingSource == null
-                                ? () => _openSource(source)
-                                : null,
-                          ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Para importar, baixe o arquivo diretamente no site de origem.',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    )
+                  ? _buildNoResults()
                   : _query.isEmpty
                   ? const SizedBox.shrink()
                   : _filteredResults.isEmpty
-                  ? ListView(
-                      padding: const EdgeInsets.all(24),
-                      children: [
-                        Text(
-                          'Nenhuma prova combina com esses filtros.',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Altere ou limpe os filtros para ver mais resultados.',
-                        ),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: TextButton(
-                            onPressed: () => setState(() {
-                              _yearFilter = null;
-                              _categoryFilter = null;
-                              _sourceFilter = null;
-                              _boardFilter = null;
-                              _institutionFilter = null;
-                              _instanceFilter = null;
-                              _topicFilter = null;
-                              _authorFilter = null;
-                            }),
-                            child: const Text('Limpar filtros'),
-                          ),
-                        ),
-                      ],
+                  ? EmptyState(
+                      icon: Icons.filter_list_off_rounded,
+                      title: 'Nenhuma prova combina com os filtros',
+                      message: 'Altere ou limpe os filtros para ver mais resultados.',
+                      secondaryActionLabel: 'Limpar filtros',
+                      onSecondaryAction: () => setState(() {
+                        _yearFilter = null;
+                        _categoryFilter = null;
+                        _sourceFilter = null;
+                        _boardFilter = null;
+                        _institutionFilter = null;
+                        _instanceFilter = null;
+                        _topicFilter = null;
+                        _authorFilter = null;
+                      }),
                     )
-                  : Column(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                          child: Row(
+                  : ListView.separated(
+                      key: PageStorageKey<int>(_revision),
+                      itemCount: _filteredResults.length + 1,
+                      separatorBuilder: (_, index) => index == 0
+                          ? const SizedBox(height: 8)
+                          : const Divider(height: 1),
+                      itemBuilder: (_, index) {
+                        if (index == 0) {
+                          return Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    _filteredResults.length == 1
+                                        ? '1 resultado'
+                                        : '${_filteredResults.length} resultados',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall,
+                                  ),
+                                ),
+                                OutlinedButton.icon(
+                                  onPressed: _openFilters,
+                                  icon: const Icon(Icons.tune_rounded),
+                                  label: Text(
+                                    _activeFilterCount == 0
+                                        ? 'Filtros'
+                                        : 'Filtros ($_activeFilterCount)',
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }
+
+                        final exam = _filteredResults[index - 1];
+                        final year = exam.year == null ? '' : ' · ${exam.year}';
+                        final identity = [exam.board, exam.institution]
+                            .whereType<String>()
+                            .where((value) => value.trim().isNotEmpty)
+                            .join(' · ');
+                        return ListTile(
+                          leading: const BrandIcon(size: 24),
+                          title: Text(
+                            exam.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(
-                                child: Text(
-                                  _filteredResults.length == 1
-                                      ? '1 resultado'
-                                      : '${_filteredResults.length} resultados',
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  SourceBadge(
+                                    sourceType: exam.sourceType,
+                                    compact: true,
+                                  ),
+                                  Text('${exam.category}$year'),
+                                  if (exam.instance case final instance?)
+                                    Text(instance),
+                                ],
                               ),
-                              OutlinedButton.icon(
-                                onPressed: _openFilters,
-                                icon: const Icon(Icons.tune_rounded),
-                                label: Text(
-                                  _activeFilterCount == 0
-                                      ? 'Filtros'
-                                      : 'Filtros ($_activeFilterCount)',
-                                ),
+                              Text(
+                                '${identity.isEmpty ? '' : '$identity · '}${exam.author} · '
+                                '${exam.questions.length} questões'
+                                '${exam.uploaderName == null ? '' : ' · por ${exam.uploaderName}'}',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ],
                           ),
-                        ),
-                        Expanded(
-                          child: ListView.separated(
-                            itemCount: _filteredResults.length,
-                            separatorBuilder: (_, _) =>
-                                const Divider(height: 1),
-                            itemBuilder: (_, index) {
-                              final exam = _filteredResults[index];
-                              final year = exam.year == null
-                                  ? ''
-                                  : ' · ${exam.year}';
-                              final identity = [exam.board, exam.institution]
-                                  .whereType<String>()
-                                  .where((value) {
-                                    return value.trim().isNotEmpty;
-                                  })
-                                  .join(' · ');
-                              return ListTile(
-                                leading: const Icon(Icons.menu_book_outlined),
-                                title: Text(
-                                  exam.title,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                subtitle: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Wrap(
-                                      spacing: 8,
-                                      runSpacing: 4,
-                                      crossAxisAlignment:
-                                          WrapCrossAlignment.center,
-                                      children: [
-                                        SourceBadge(
-                                          sourceType: exam.sourceType,
-                                          compact: true,
-                                        ),
-                                        Text('${exam.category}$year'),
-                                        if (exam.instance case final instance?)
-                                          Text(instance),
-                                      ],
-                                    ),
-                                    Text(
-                                      '${identity.isEmpty ? '' : '$identity · '}${exam.author} · '
-                                      '${exam.questions.length} questões'
-                                      '${exam.uploaderName == null ? '' : ' · por ${exam.uploaderName}'}',
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
-                                ),
-                                trailing: const Icon(Icons.chevron_right),
-                                onTap: () => widget.onOpen(exam),
-                              );
-                            },
-                          ),
-                        ),
-                      ],
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => widget.onOpen(exam),
+                        );
+                      },
                     ),
             ),
           ],

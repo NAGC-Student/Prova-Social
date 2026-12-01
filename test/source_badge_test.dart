@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prova_social/core/widgets/source_badge.dart';
 import 'package:prova_social/domain/models/exam.dart';
-import 'package:prova_social/features/home/home_page.dart';
 
 void main() {
   for (final (type, label, icon) in [

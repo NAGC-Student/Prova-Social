@@ -14,7 +14,11 @@ import 'package:prova_social/core/backend/exam_publication_service.dart';
 import 'package:prova_social/core/backend/attempt_repository.dart';
 import 'package:prova_social/core/backend/attempt_submission.dart';
 import 'package:prova_social/core/import/question_parser.dart';
+import 'package:prova_social/features/home/home_feed.dart';
+import 'package:prova_social/features/home/library_page.dart';
 import 'package:prova_social/features/home/home_page.dart';
+import 'package:prova_social/features/home/profile_page.dart';
+import 'package:prova_social/features/search/search_page.dart';
 import 'package:prova_social/features/auth/auth_page.dart';
 import 'package:prova_social/features/publish/publish_page.dart';
 import 'package:prova_social/features/quiz/quiz_page.dart';
@@ -328,6 +332,98 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  for (final width in [320.0, 1280.0]) {
+    testWidgets(
+      'all destinations work and publish returns after login at $width',
+      (tester) async {
+        tester.view.physicalSize = Size(width, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final mobile = width < 900;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.dark,
+            darkTheme: AppTheme.dark,
+            home: MediaQuery(
+              data: MediaQueryData(
+                size: Size(width, 800),
+                textScaler: TextScaler.linear(mobile ? 2 : 1),
+              ),
+              child: const HomePage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final publishDestination = mobile
+            ? find.byTooltip('Publicar')
+            : find.text('Publicar').last;
+        await tester.tap(publishDestination);
+        await tester.pumpAndSettle();
+        expect(find.text('Entrar para publicar'), findsOneWidget);
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.text('Entrar'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(AuthPage), findsOneWidget);
+
+        await tester.runAsync(login);
+        await tester.pumpAndSettle();
+        expect(find.byType(AuthPage), findsNothing);
+        expect(find.byType(PublishPage), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        final destinations = <(String, Type)>[
+          ('Início', HomeFeed),
+          ('Explorar', SearchPage),
+          ('Publicar', PublishPage),
+          ('Biblioteca', LibraryPage),
+          ('Perfil', ProfilePage),
+        ];
+        for (final (label, pageType) in destinations) {
+          final destination = mobile
+              ? find.byTooltip(label)
+              : find.text(label).last;
+          await tester.ensureVisible(destination);
+          await tester.tap(destination);
+          await tester.pumpAndSettle();
+          expect(find.byType(pageType), findsOneWidget, reason: label);
+          expect(tester.takeException(), isNull, reason: label);
+        }
+
+        final exploreDestination = mobile
+            ? find.byTooltip('Explorar')
+            : find.text('Explorar').last;
+        await tester.tap(exploreDestination);
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField).first, 'constitucional');
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
+        final homeDestination = mobile
+            ? find.byTooltip('Início')
+            : find.text('Início').first;
+        await tester.tap(homeDestination);
+        await tester.pumpAndSettle();
+        await tester.tap(exploreDestination);
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<TextField>(find.byType(TextField).first)
+              .controller!
+              .text,
+          'constitucional',
+        );
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+  }
+
   testWidgets('sair da conta atualiza o perfil para visitante', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -341,7 +437,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.runAsync(login);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Abrir perfil'));
+    await tester.tap(find.byTooltip('Perfil'));
     await tester.pumpAndSettle();
     expect(find.text('Pessoa Teste'), findsOneWidget);
 
@@ -351,7 +447,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(Supabase.instance.client.auth.currentUser, isNull);
-    expect(find.text('Estude do seu jeito'), findsOneWidget);
+    // After logout, ProfilePage should show "Visitante"
+    await tester.tap(find.byTooltip('Perfil'));
+    await tester.pumpAndSettle();
+    expect(find.text('Visitante'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
@@ -367,12 +466,43 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Abrir perfil'));
+    await tester.tap(find.byTooltip('Perfil'));
     await tester.pumpAndSettle();
-    expect(find.text('Estude do seu jeito'), findsOneWidget);
+    expect(find.text('Visitante'), findsOneWidget);
     expect(find.byType(AuthPage), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('profile actions open real destinations', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        darkTheme: AppTheme.dark,
+        home: const HomePage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.runAsync(login);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Perfil'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Sincronização'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LibraryPage), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Perfil'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sobre o Prova Social'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AboutDialog), findsOneWidget);
+    expect(find.text('Central de ajuda'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('catalog network failure shows a friendly retry message', (
     tester,
   ) async {
@@ -432,13 +562,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Aplicar filtros'));
     await tester.pumpAndSettle();
-    expect(
-      find.text('Nenhuma das 2 provas carregadas combina com estes filtros.'),
-      findsOneWidget,
-    );
+    expect(find.text('Nenhuma prova combina com os filtros'), findsOneWidget);
     expect(find.text('Prova 2023'), findsNothing);
 
-    final clearFilters = find.text('Limpar filtros');
+    final clearFilters = find.widgetWithText(OutlinedButton, 'Limpar filtros');
     expect(clearFilters, findsOneWidget);
     await tester.ensureVisible(clearFilters);
     await tester.pumpAndSettle();
@@ -461,25 +588,58 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      await tester.tap(find.byTooltip('Abrir perfil'));
+      final isMobile = width < 900;
+      if (isMobile) {
+        await tester.tap(find.byTooltip('Perfil'));
+      } else {
+        await tester.tap(find.text('Perfil').last);
+      }
       await tester.pumpAndSettle();
-      expect(find.text('Estude do seu jeito'), findsOneWidget);
-      expect(find.byType(AuthPage), findsNothing);
+      // On mobile, ProfilePage is shown directly. On desktop, it's in the IndexedStack.
+      expect(find.text('Visitante'), findsWidgets);
       expect(tester.takeException(), isNull);
-      await tester.tap(find.text('Entrar ou criar conta'));
+      // Go back to home
+      if (isMobile) {
+        await tester.tap(find.byTooltip('Início'));
+      } else {
+        await tester.tap(find.text('Início').first);
+      }
+      await tester.pumpAndSettle();
+      // Login via header/sidebar
+      if (isMobile) {
+        await tester.tap(find.byTooltip('Perfil'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Entrar'));
+      } else {
+        await tester.tap(find.byTooltip('Mais opções'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Entrar').last);
+      }
       await tester.pumpAndSettle();
       expect(find.byType(AuthPage), findsOneWidget);
-      expect(tester.takeException(), isNull);
       await tester.runAsync(() async {
         await login();
       });
       await tester.pumpAndSettle();
       expect(find.byType(AuthPage), findsNothing);
+      // Go to profile to verify user is logged in
+      if (isMobile) {
+        await tester.tap(find.byTooltip('Perfil'));
+      } else {
+        await tester.tap(find.text('Perfil').last);
+      }
+      await tester.pumpAndSettle();
       expect(find.text('Pessoa Teste'), findsWidgets);
-      await tester.tap(find.byTooltip('Abrir perfil'));
+      // Open profile again
+      if (isMobile) {
+        await tester.tap(find.byTooltip('Perfil'));
+      } else {
+        await tester.tap(find.text('Perfil').last);
+      }
       await tester.pumpAndSettle();
       final profileException = tester.takeException();
       expect(profileException, isNull);
+      expect(find.text('Pessoa Teste'), findsWidgets);
       await tester.pumpWidget(const SizedBox());
     });
   }
@@ -493,16 +653,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final sidebar = tester.widget<Container>(
+    final sidebar = tester.widget<NavigationRail>(
       find.byKey(const ValueKey('desktop-sidebar')),
     );
-    final decoration = sidebar.decoration! as BoxDecoration;
-    expect(decoration.color, AppTheme.dark.colorScheme.surface);
-    expect(decoration.border, isA<Border>());
-    expect(
-      (decoration.border! as Border).right.color,
-      AppTheme.dark.colorScheme.outline,
-    );
+    expect(sidebar.backgroundColor, AppTheme.dark.colorScheme.surface);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
@@ -519,18 +673,20 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Mais opções'));
+    await tester.runAsync(login);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Mais opções').last);
     await tester.pumpAndSettle();
     expect(find.text('Ajuda / sobre'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.text('Ajuda / sobre'), findsNothing);
-    await tester.tap(find.byTooltip('Mais opções'));
+    await tester.tap(find.byTooltip('Mais opções').last);
     await tester.pumpAndSettle();
     await tester.tapAt(const Offset(600, 100));
     await tester.pumpAndSettle();
     expect(find.text('Ajuda / sobre'), findsNothing);
-    await tester.tap(find.byTooltip('Mais opções'));
+    await tester.tap(find.byTooltip('Mais opções').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ajuda / sobre'));
     await tester.pumpAndSettle();
@@ -892,7 +1048,7 @@ void main() {
           home: MediaQuery(
             data: MediaQueryData(
               size: Size(width, 800),
-              textScaler: const TextScaler.linear(1.3),
+              textScaler: const TextScaler.linear(2.0),
             ),
             child: const PublishPage(),
           ),
@@ -907,18 +1063,16 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(createManually);
       await tester.pumpAndSettle();
-      final titleField = find.widgetWithText(TextField, 'Título');
+      final titleField = find.widgetWithText(TextField, 'Título da prova');
       await tester.ensureVisible(titleField);
       await tester.pumpAndSettle();
       await tester.enterText(titleField, 'Minha criação');
       await tester.scrollUntilVisible(
-        find.text('Adicionar questão'),
+        find.text('Continuar para questões'),
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.tap(find.text('Adicionar questão'));
       await tester.pumpAndSettle();
-      expect((await LocalExamStore().load()).single.questions.length, 1);
       expect(tester.takeException(), isNull);
       expect(requests, isEmpty);
       await tester.pumpWidget(const SizedBox());

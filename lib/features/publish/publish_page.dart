@@ -24,6 +24,8 @@ import '../../core/publish/exam_publication_contract.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/emerald_backdrop.dart';
 import '../quiz/quiz_page.dart';
+import 'json_import_page.dart';
+import 'manual_create_page.dart';
 
 class PublishPage extends StatelessWidget {
   const PublishPage({super.key});
@@ -82,7 +84,11 @@ class PublishPage extends StatelessWidget {
                       icon: Icons.data_object_rounded,
                       title: 'Importar JSON',
                       description: 'Use um arquivo já estruturado no formato Prova Social.',
-                      onTap: () => _importJson(context),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const JsonImportPage(),
+                        ),
+                      ),
                     ),
                     _PublishChoice(
                       icon: Icons.edit_note_rounded,
@@ -91,13 +97,7 @@ class PublishPage extends StatelessWidget {
                           'Monte questões e alternativas usando o editor.',
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                          builder: (_) => const ImportReviewPage(
-                            title: '',
-                            category: '',
-                            source: '',
-                            durationMinutes: 0,
-                            questions: [],
-                          ),
+                          builder: (_) => const ManualCreatePage(),
                         ),
                       ),
                     ),
@@ -119,58 +119,6 @@ class PublishPage extends StatelessWidget {
       ),
     ],
   );
-
-  static Future<void> _importJson(BuildContext context) async {
-    try {
-      final file = await FilePicker.pickFile(
-        type: FileType.custom,
-        allowedExtensions: const ['json'],
-      );
-      if (file == null) return;
-      final length = file.lengthSync() ?? await file.length();
-      if (length != null && length > 4 * 1024 * 1024) {
-        throw const FormatException('Limite: 4 MB.');
-      }
-      final bytes = await file.readAsBytes();
-      if (bytes.length > 4 * 1024 * 1024) {
-        throw const FormatException('Limite: 4 MB.');
-      }
-      final data = Map<String, dynamic>.from(
-        jsonDecode(utf8.decode(bytes)) as Map,
-      );
-      data['id'] = 'local-${AttemptSyncService.newClientAttemptId()}';
-      data['pendingPublication'] = false;
-      final exam = LocalExam.fromJson(data);
-      if (!context.mounted) return;
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => ImportReviewPage(
-            title: exam.title,
-            category: exam.category,
-            source: exam.source,
-            board: exam.board,
-            institution: exam.institution,
-            instance: exam.instance,
-            sourceUrl: exam.sourceUrl,
-            durationMinutes: exam.durationMinutes,
-            year: exam.year,
-            questions: exam.questions,
-            localId: exam.id,
-          ),
-        ),
-      );
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Não foi possível importar. Use um JSON exportado pelo editor Prova Social (até 4 MB).',
-            ),
-          ),
-        );
-      }
-    }
-  }
 }
 
 class _PublishChoice extends StatelessWidget {
@@ -510,7 +458,9 @@ class _PdfProcessingPageState extends State<PdfProcessingPage> {
           questionId: question.id,
           page: question.sourcePage,
           imageBytes: entry.value,
-          caption: 'Alternativa ${String.fromCharCode(65 + optionIndex)} da questão ${question.number ?? ''}'.trim(),
+          caption:
+              'Alternativa ${String.fromCharCode(65 + optionIndex)} da questão ${question.number ?? ''}'
+                  .trim(),
           raw: {'optionIndex': optionIndex},
         ),
       );
@@ -666,7 +616,11 @@ class _PdfProcessingPageState extends State<PdfProcessingPage> {
               ),
             )
             .toList(),
-        supportingMaterials: [...questionVisualSources, ...visualMaterials, ...referenceMaterials],
+        supportingMaterials: [
+          ...questionVisualSources,
+          ...visualMaterials,
+          ...referenceMaterials,
+        ],
         questions: questions,
         qualityNotices: [
           ...quality.reasons,
@@ -1458,10 +1412,7 @@ class _ImportReviewPageState extends State<ImportReviewPage>
           institution: institution.text,
           instance: instance.text,
         ) ??
-        ExamPublicationContract.questionsError(
-          questions,
-          allowOpenEnded: true,
-        );
+        ExamPublicationContract.questionsError(questions, allowOpenEnded: true);
   }
 
   String? _nullableMetadata(String value) {
@@ -1495,10 +1446,13 @@ class _ImportReviewPageState extends State<ImportReviewPage>
             question.statement.trim().length >= 2 &&
             (question.format == QuestionFormat.openEnded ||
                 (question.options.length >= 2 &&
-                    question.options.every((option) => option.trim().isNotEmpty) &&
+                    question.options.every(
+                      (option) => option.trim().isNotEmpty,
+                    ) &&
                     (question.correctIndex == null ||
                         (question.correctIndex! >= 0 &&
-                            question.correctIndex! < question.options.length)))),
+                            question.correctIndex! <
+                                question.options.length)))),
       )
       .toList(growable: false);
 

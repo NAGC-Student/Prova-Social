@@ -29,22 +29,24 @@ class ImportFeedbackService {
     required int ocrPagesCount,
     required int nativeTextPagesCount,
   }) async {
-    await queue.enqueue(ImportDiagnosticEvent(
-      timestamp: DateTime.now(),
-      eventType: ImportDiagnosticEventType.extractionCompleted,
-      payload: {
-        'documentId': document.id,
-        'pageCount': document.pages.length,
-        'questionCount': document.questions.length,
-        'qualityState': quality.status.name,
-        'questionsNeedingReview': quality.questionsNeedingReview,
-        'processingTimeMs': processingTime.inMilliseconds,
-        'ocrPagesCount': ocrPagesCount,
-        'nativeTextPagesCount': nativeTextPagesCount,
-        'questionsByFormat': _countByFormat(document.questions),
-        'warnings': quality.reasons,
-      },
-    ));
+    await queue.enqueue(
+      ImportDiagnosticEvent(
+        timestamp: DateTime.now(),
+        eventType: ImportDiagnosticEventType.extractionCompleted,
+        payload: {
+          'documentId': document.id,
+          'pageCount': document.pages.length,
+          'questionCount': document.questions.length,
+          'qualityState': quality.status.name,
+          'questionsNeedingReview': quality.questionsNeedingReview,
+          'processingTimeMs': processingTime.inMilliseconds,
+          'ocrPagesCount': ocrPagesCount,
+          'nativeTextPagesCount': nativeTextPagesCount,
+          'questionsByFormat': _countByFormat(document.questions),
+          'warnings': quality.reasons,
+        },
+      ),
+    );
   }
 
   /// Registra OCR concluído.
@@ -54,16 +56,18 @@ class ImportFeedbackService {
     required Duration ocrTime,
     required String engineUsed,
   }) async {
-    await queue.enqueue(ImportDiagnosticEvent(
-      timestamp: DateTime.now(),
-      eventType: ImportDiagnosticEventType.ocrCompleted,
-      payload: {
-        'totalPages': totalPages,
-        'ocrPages': ocrPages,
-        'ocrTimeMs': ocrTime.inMilliseconds,
-        'engine': engineUsed,
-      },
-    ));
+    await queue.enqueue(
+      ImportDiagnosticEvent(
+        timestamp: DateTime.now(),
+        eventType: ImportDiagnosticEventType.ocrCompleted,
+        payload: {
+          'totalPages': totalPages,
+          'ocrPages': ocrPages,
+          'ocrTimeMs': ocrTime.inMilliseconds,
+          'engine': engineUsed,
+        },
+      ),
+    );
   }
 
   /// Registra parsing concluído.
@@ -71,37 +75,44 @@ class ImportFeedbackService {
     required List<ImportedQuestion> questions,
     required Duration parsingTime,
   }) async {
-    await queue.enqueue(ImportDiagnosticEvent(
-      timestamp: DateTime.now(),
-      eventType: ImportDiagnosticEventType.parsingCompleted,
-      payload: {
-        'questionCount': questions.length,
-        'parsingTimeMs': parsingTime.inMilliseconds,
-        'questionsByFormat': _countByFormat(questions),
-        'avgConfidence': questions.isEmpty
-            ? 0
-            : questions.map((q) => q.confidence).reduce((a, b) => a + b) / questions.length,
-        'visualOptionsCount': questions.where((q) => q.hasVisualOptions).length,
-      },
-    ));
+    await queue.enqueue(
+      ImportDiagnosticEvent(
+        timestamp: DateTime.now(),
+        eventType: ImportDiagnosticEventType.parsingCompleted,
+        payload: {
+          'questionCount': questions.length,
+          'parsingTimeMs': parsingTime.inMilliseconds,
+          'questionsByFormat': _countByFormat(questions),
+          'avgConfidence': questions.isEmpty
+              ? 0
+              : questions.map((q) => q.confidence).reduce((a, b) => a + b) /
+                    questions.length,
+          'visualOptionsCount': questions
+              .where((q) => q.hasVisualOptions)
+              .length,
+        },
+      ),
+    );
   }
 
   /// Registra quality gate avaliado.
   Future<void> recordQualityGateEvaluated({
     required ImportQualityAssessment quality,
   }) async {
-    await queue.enqueue(ImportDiagnosticEvent(
-      timestamp: DateTime.now(),
-      eventType: ImportDiagnosticEventType.qualityGateEvaluated,
-      payload: {
-        'overallState': quality.status.name,
-        'questionsNeedingReview': quality.questionsNeedingReview,
-        'notices': quality.reasons,
-        'feasibleCount': quality.duplicateQuestionCount,
-        'fixableCount': quality.incompleteQuestionCount,
-        'notFeasibleCount': quality.missingExpectedQuestionCount,
-      },
-    ));
+    await queue.enqueue(
+      ImportDiagnosticEvent(
+        timestamp: DateTime.now(),
+        eventType: ImportDiagnosticEventType.qualityGateEvaluated,
+        payload: {
+          'overallState': quality.status.name,
+          'questionsNeedingReview': quality.questionsNeedingReview,
+          'notices': quality.reasons,
+          'feasibleCount': quality.duplicateQuestionCount,
+          'fixableCount': quality.incompleteQuestionCount,
+          'notFeasibleCount': quality.missingExpectedQuestionCount,
+        },
+      ),
+    );
   }
 
   /// Registra edição manual do usuário.
@@ -111,16 +122,18 @@ class ImportFeedbackService {
     required String oldValue,
     required String newValue,
   }) async {
-    await queue.enqueue(ImportDiagnosticEvent(
-      timestamp: DateTime.now(),
-      eventType: ImportDiagnosticEventType.manualEdit,
-      payload: {
-        'questionId': questionId,
-        'field': field,
-        'oldValueLength': oldValue.length,
-        'newValueLength': newValue.length,
-      },
-    ));
+    await queue.enqueue(
+      ImportDiagnosticEvent(
+        timestamp: DateTime.now(),
+        eventType: ImportDiagnosticEventType.manualEdit,
+        payload: {
+          'questionId': questionId,
+          'field': field,
+          'oldValueLength': oldValue.length,
+          'newValueLength': newValue.length,
+        },
+      ),
+    );
   }
 
   /// Registra tentativa de publicação.
@@ -129,17 +142,15 @@ class ImportFeedbackService {
     required bool success,
     String? error,
   }) async {
-    await queue.enqueue(ImportDiagnosticEvent(
-      timestamp: DateTime.now(),
-      eventType: success
-          ? ImportDiagnosticEventType.publishSucceeded
-          : ImportDiagnosticEventType.publishFailed,
-      payload: {
-        'documentId': documentId,
-        'success': success,
-        'error': error,
-      },
-    ));
+    await queue.enqueue(
+      ImportDiagnosticEvent(
+        timestamp: DateTime.now(),
+        eventType: success
+            ? ImportDiagnosticEventType.publishSucceeded
+            : ImportDiagnosticEventType.publishFailed,
+        payload: {'documentId': documentId, 'success': success, 'error': error},
+      ),
+    );
   }
 
   /// Solicita consentimento do usuário para envio de feedback.

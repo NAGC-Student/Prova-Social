@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prova_social/core/backend/attempt_draft_store.dart';
@@ -30,14 +32,19 @@ class _MemoryQueueStorage implements AttemptQueueStorage {
 }
 
 void main() {
-  testWidgets('Focus Mode fits a narrow phone with larger system text', (
+  testWidgets('Focus Mode keeps long content reachable at 2x text scale', (
     tester,
   ) async {
+    final semantics = tester.ensureSemantics();
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(320, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    const longOption =
+        'Alternativa um com texto suficientemente longo para ocupar várias '
+        'linhas quando o tamanho da fonte está ampliado e validar a rolagem '
+        'do conteúdo em um celular estreito.';
     final store = AttemptDraftStore(storage: _MemoryDraftStorage());
     final syncService = AttemptSyncService(
       store: AttemptQueueStore(storage: _MemoryQueueStorage()),
@@ -45,7 +52,7 @@ void main() {
     const exam = Exam(
       id: 'small-phone',
       category: 'Geral',
-      title: 'Prova',
+      title: 'Prova de leitura em tela pequena',
       description: '',
       author: 'Fonte',
       durationMinutes: 30,
@@ -54,8 +61,16 @@ void main() {
         Question(
           id: 'q1',
           topic: 'Geral',
-          statement: 'Pergunta?',
-          options: ['Alternativa um', 'Alternativa dois'],
+          statement:
+              'Leia o enunciado com atenção. Este texto extenso verifica se '
+              'uma questão longa pode ser lida e percorrida sem cortar o '
+              'conteúdo ou impedir o acesso às alternativas em uma tela '
+              'estreita, mesmo quando o texto do sistema está ampliado.',
+          options: [
+            longOption,
+            'Alternativa dois com conteúdo adicional para confirmar que as '
+                'respostas também podem ocupar mais de uma linha.',
+          ],
         ),
       ],
     );
@@ -63,7 +78,10 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: MediaQuery(
-          data: const MediaQueryData(textScaler: TextScaler.linear(1.3)),
+          data: const MediaQueryData(
+            size: Size(320, 800),
+            textScaler: TextScaler.linear(2.0),
+          ),
           child: QuizPage(
             exam: exam,
             draftStore: store,
@@ -76,8 +94,58 @@ void main() {
 
     expect(find.text('Questão 1 de 1'), findsOneWidget);
     expect(find.text('Revisar entrega'), findsOneWidget);
+    final visibleTimer = find.bySemanticsLabel('Ocultar cronômetro');
+    expect(visibleTimer, findsOneWidget);
+    final timerTarget = tester.getRect(visibleTimer);
+    expect(timerTarget.width, greaterThanOrEqualTo(48));
+    expect(timerTarget.height, greaterThanOrEqualTo(48));
+    await tester.tap(visibleTimer);
+    await tester.pumpAndSettle();
+    final hiddenTimer = find.bySemanticsLabel('Revelar cronômetro');
+    expect(hiddenTimer, findsOneWidget);
+    await tester.tap(hiddenTimer);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Ocultar cronômetro'), findsOneWidget);
+
+    final moreOptions = find.byTooltip('Mais opções da prova');
+    expect(moreOptions, findsOneWidget);
+    final moreOptionsTarget = tester.getRect(moreOptions);
+    expect(moreOptionsTarget.width, greaterThanOrEqualTo(48));
+    expect(moreOptionsTarget.height, greaterThanOrEqualTo(48));
+    await tester.tap(moreOptions);
+    await tester.pumpAndSettle();
+    expect(find.text('Copiar link desta questão'), findsOneWidget);
+    await tester.tap(find.text('Configurar tempo do Modo Foco'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tempo do Modo Foco'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+
+    final longOptionFinder = find.text(longOption);
+    await tester.dragUntilVisible(
+      longOptionFinder,
+      find.byType(SingleChildScrollView),
+      const Offset(0, -100),
+    );
+    await tester.pumpAndSettle();
+    final visibleOption = tester
+        .getRect(longOptionFinder)
+        .intersect(tester.getRect(find.byType(SingleChildScrollView)));
+    expect(visibleOption.height, greaterThan(0));
+    await tester.tapAt(visibleOption.center);
+    await tester.pump();
+    final optionSemantics = tester
+        .getSemantics(longOptionFinder)
+        .getSemanticsData();
+    expect(optionSemantics.label, contains('Alternativa A'));
+    expect(optionSemantics.flagsCollection.isButton, isTrue);
+    expect(optionSemantics.flagsCollection.isSelected, Tristate.isTrue);
+    await store.flush();
+    expect((await store.load('small-phone'))?.answers['q1'], 0);
     expect(tester.takeException(), isNull);
 
+    semantics.dispose();
     await tester.pumpWidget(const SizedBox());
     store.dispose();
   });

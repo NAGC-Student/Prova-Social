@@ -202,8 +202,11 @@ begin
   ) then
     raise exception 'valid private answer key was not stored';
   end if;
-  if has_schema_privilege('authenticated', 'private', 'USAGE') then
-    raise exception 'authenticated users can access the private schema';
+  if not has_schema_privilege('authenticated', 'private', 'USAGE')
+     or has_schema_privilege('anon', 'private', 'USAGE')
+     or has_table_privilege('authenticated', 'private.question_keys', 'SELECT')
+     or has_function_privilege('anon', 'private.is_moderator()', 'EXECUTE') then
+    raise exception 'private schema grants exceed the moderator policy helper';
   end if;
 end
 $$;

@@ -1,0 +1,87 @@
+[
+  {
+    "path": "test/fixtures/exams/enem_2023.pdf",
+    "banca_id": "INEP",
+    "label_status": "confirmed",
+    "label_source": "manual",
+    "year": 2023,
+    "source": "fixture",
+    "proof_id": "enem_2023",
+    "is_synthetic": false,
+    "template_id": "enem_2023",
+    "source_group_id": "enem_2023"
+  },
+  {
+    "path": "test/fixtures/exams/fuvest_2024.pdf",
+    "banca_id": "FUVEST",
+    "label_status": "confirmed",
+    "label_source": "manual",
+    "year": 2024,
+    "source": "fixture",
+    "proof_id": "fuvest_2024",
+    "is_synthetic": false,
+    "template_id": "fuvest_2024",
+    "source_group_id": "fuvest_2024"
+  },
+  {
+    "path": "test/fixtures/exams/cebraspe_2023.pdf",
+    "banca_id": "CEBRASPE",
+    "label_status": "confirmed",
+    "label_source": "manual",
+    "year": 2023,
+    "source": "fixture",
+    "proof_id": "cebraspe_2023",
+    "is_synthetic": false,
+    "template_id": "cebraspe_2023",
+    "source_group_id": "cebraspe_2023"
+  },
+  {
+    "path": "test/fixtures/exams/vunesp_2023.pdf",
+    "banca_id": "VUNESP",
+    "label_status": "confirmed",
+    "label_source": "manual",
+    "year": 2023,
+    "source": "fixture",
+    "proof_id": "vunesp_2023",
+    "is_synthetic": false,
+    "template_id": "vunesp_2023",
+    "source_group_id": "vunesp_2023"
+  },
+  {
+    "path": "test/fixtures/exams/fgv_2023.pdf",
+    "banca_id": "FGV",
+    "label_status": "confirmed",
+    "label_source": "manual",
+    "year": 2023,
+    "source": "fixture",
+    "proof_id": "fgv_2023",
+    "is_synthetic": false,
+    "template_id": "fgv_2023",
+    "source_group_id": "fgv_2023"
+  },
+  {
+    "path": "test/fixtures/exams/fcc_2023.pdf",
+    "banca_id": "FCC",
+    "label_status": "confirmed",
+    "label_source": "manual",
+    "year": 2023,
+    "source": "fixture",
+    "proof_id": "fcc_2023",
+    "is_synthetic": false,
+    "template_id": "fcc_2023",
+    "source_group_id": "fcc_2023"
+  },
+  {
+    "path": "test/fixtures/exams/documento_invalido.pdf",
+    "banca_id": null,
+    "label_status": "excluded",
+    "label_source": "manual",
+    "year": null,
+    "source": "fixture",
+    "proof_id": "documento_invalido",
+    "is_synthetic": false,
+    "template_id": null,
+    "source_group_id": "documento_invalido",
+    "exclusion_reason": "documento_nao_eh_prova"
+  }
+]

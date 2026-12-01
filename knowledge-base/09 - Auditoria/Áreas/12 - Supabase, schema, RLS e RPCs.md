@@ -411,3 +411,168 @@ completado com as entidades que o produto exige.
 - [[14 - Testes, QA e benchmark|Área 14 — Testes]]
 - [[../../02 - Arquitetura/Mapa de Módulos|Mapa de Módulos]]
 - [[Mapa das Áreas|Mapa das Áreas]]
+
+## Atualização — auditoria de escala, 2026-11-30
+
+### Escopo e limite da evidência
+
+Executados `supabase db advisors --local --type all --level info`,
+`supabase migration list --local` e consultas somente de leitura ao catálogo
+PostgreSQL local. As 14 migrations versionadas aparecem aplicadas localmente.
+As tabelas de aplicação estão vazias (`n_live_tup = 0`), sem estatísticas de
+análise. Nenhuma consulta foi feita ao projeto remoto. Portanto, os resultados
+identificam problemas estruturais, não capacidade, latência ou plano de
+execução em produção.
+
+### Achados priorizados
+
+#### P0 — corrigir antes de aumentar tráfego
+
+1. **Busca sem índice escalável.** `ExamRepository.search` emite sete consultas
+   `ILIKE '%termo%'` paralelas sobre metadados, outra sobre `questions.topic` e
+   depois uma consulta de detalhes. Não há `pg_trgm` nem full-text search.
+   Padrões com curinga inicial não usam os índices B-tree existentes. Definir
+   uma busca única, com ranking e cursor, apoiada por `tsvector`/GIN para termos
+   e trigramas se busca parcial fizer parte do produto.
+2. **Catálogo carrega conteúdo completo.** A página do catálogo busca provas
+   mais questões, opções e mídia embutidas para até 100 provas. A publicação
+   aceita até 300 questões por prova; o tamanho de resposta cresce como
+   provas × questões, embora a tela de lista precise sobretudo de metadados.
+   Separar consulta compacta do catálogo e carregamento paginado do detalhe /
+   pacote de conteúdo.
+3. **Índices redundantes geram custo de escrita.** O catálogo local confirma
+   índices duplicados em `attempt_answers` (`PRIMARY KEY (attempt_id,
+   question_id)` e índice único equivalente) e em `questions` (constraint
+   única `(exam_id, position)` mais índice não único igual). `exam_versions`
+   também tem índice simples em `exam_id` coberto pelo prefixo do índice único
+   `(exam_id, content_hash)`. Remover redundâncias por migration, depois de
+   validar dependências; não remover índices apenas porque o advisor marcou
+   “unused” em um banco vazio.
+4. **Contrato das RPCs de tentativa divergiu.** O schema local contém
+   `submit_exam_attempt` com quatro e cinco parâmetros. O app envia
+   `p_client_attempt_id` e chama a versão de cinco parâmetros; a migration de
+   questões discursivas atualiza a versão de quatro parâmetros. A versão
+   idempotente chamada pelo app não foi atualizada com a lógica de versão/
+   discursiva. Além disso, `attempt_answers.is_correct` continua `NOT NULL`,
+   enquanto a nova RPC de quatro parâmetros tenta gravar `NULL` para
+   discursivas. Consolidar em uma assinatura canônica e testar tentativa
+   objetiva, discursiva, retry idempotente e vínculo à versão antes de crescer.
+
+#### P1 — reduzir contenção e custo de manutenção
+
+- **Chaves estrangeiras sem índice.** Advisor local sinalizou
+  `attempt_answers.question_id`, `exams.author_id`, `favorites.exam_id`,
+  `question_comments.moderated_by`, `question_reports.reporter_id`,
+  `question_reports.reviewed_by` e `user_roles.granted_by`. Priorizar
+  `attempt_answers.question_id`, `exams.author_id` e `favorites.exam_id` para
+  joins e cascatas; avaliar as de moderação conforme volume.
+- **Linha quente em provas populares.** Cada nova tentativa incrementa
+  `exams.attempts_count`, serializando escritas na mesma linha de prova. Medir
+  contenção; se necessário, mover a contagem para agregação assíncrona ou
+  contador particionado, preservando a idempotência.
+- **Paginação desigual.** O catálogo já usa keyset, mas busca não pagina,
+  biblioteca carrega todos os favoritos com questões embutidas e comentários
+  retornam os 100 mais antigos sem cursor. Adotar cursores estáveis e
+  respostas limitadas nessas superfícies.
+- **Políticas RLS permissivas sobrepostas.** Advisor advertiu múltiplas
+  políticas `SELECT`/`UPDATE` em comentários e `SELECT` em denúncias e papéis.
+  Elas são combinadas por `OR`; consolidar somente após testes de autorização
+  preservarem autor, moderador e visitante.
+
+### O que já ajuda
+
+- O catálogo público tem paginação por cursor e índice parcial correspondente.
+- Entrega de tentativa tem chave idempotente e teste concorrente existente.
+- Gabaritos permanecem fora do schema público.
+- Há constraints e RLS para os fluxos principais.
+
+### Próximo lote recomendado
+
+1. Unificar a RPC de tentativa e cobrir a matriz objetivo/discursiva/versão.
+2. Criar uma migration para índices FK prioritários e remover índices
+   comprovadamente redundantes.
+3. Separar catálogo de conteúdo e substituir a busca por contrato paginado e
+   indexado.
+4. Executar `scripts/local_db_test.sh` no GitHub Actions e adicionar benchmarks
+   com dados sintéticos representativos, sem dados pessoais.
+5. Só então comparar `EXPLAIN (ANALYZE, BUFFERS)`, `pg_stat_statements`,
+   latência p95/p99, locks e conexões no ambiente remoto/staging.
+
+Para fechar capacidade real ainda faltam métricas do projeto remoto, volume
+esperado, concorrência de leitura/escrita, limites do plano e metas de latência.
+
+## Atualização — primeiro lote aplicado local e remoto, 2026-12-01
+
+### Migration executada
+
+A migration `20261201013523_scale_safety_and_index_cleanup.sql` foi criada,
+reproduzida no banco isolado e aplicada ao projeto Supabase **Prova Social**.
+O `supabase db push --linked --dry-run` listou somente essa migration; depois
+do push, o histórico local/remoto contém 15 versões alinhadas. A aplicação foi
+incremental: não se tentou reconciliar o schema remoto inteiro com o diff
+automático, que anteriormente propunha remoções de constraints e mudança de
+chave primária.
+
+O lote:
+
+- remove execução `anon` da RPC legada de quatro parâmetros; as versões de
+  quatro e cinco parâmetros continuam disponíveis apenas para
+  `authenticated`;
+- substitui `public.is_moderator(uuid)` por
+  `private.is_moderator()`, que só consulta o papel do usuário atual, e
+  consolida policies redundantes de comentários, denúncias, papéis, favoritos
+  e questões sem ampliar as permissões;
+- permite resposta discursiva sem correção automática: `is_correct` aceita
+  `NULL`, `total_count` aceita zero e `options` pode ser um array vazio para
+  questões discursivas; a RPC legada conta apenas questões objetivas;
+- corrige o hash de publicação para consultar o gabarito em
+  `private.question_keys` e qualifica `extensions.digest`, compatível com o
+  schema de extensões do projeto;
+- remove índices comprovadamente duplicados (PK/unique equivalente ou índice
+  de prefixo) e adiciona índices nas FKs de moderação sem índice.
+
+### Verificação pós-rollout
+
+`./scripts/local_db_test.sh` passou integralmente: replay de migrations,
+testes sociais, teste novo de discursiva sem alternativas, grants/RLS,
+idempotência, rollback e concorrência. A verificação remota confirmou que
+`anon` não executa nenhuma assinatura de `submit_exam_attempt`, que
+`authenticated` mantém ambas, que o helper antigo não existe no schema público,
+que as constraints estão validadas e que os índices/policies esperados ficaram
+instalados. Um smoke test transacional remoto publicou uma prova discursiva
+com `options: []`, submeteu a tentativa pela RPC legada, confirmou total e
+pontuação zero e `is_correct = NULL`; a transação foi revertida e não deixou
+fixtures no projeto.
+
+O advisor remoto deixou de reportar execução anônima da RPC e helper público.
+Ainda aponta seis RPCs `SECURITY DEFINER` executáveis por usuários
+autenticados (publicação e tentativas), que são contratos intencionais e devem
+continuar cobertos por validação de payload e testes de autorização. Também
+aponta a proteção contra senhas vazadas desabilitada, uma configuração de Auth
+no Dashboard, e `private.question_keys` com RLS sem policies; este último é
+intencional: o schema/tabela não é exposto para leitura direta.
+
+### Limites e próximos lotes
+
+O advisor remoto estima zero provas, questões, tentativas e comentários, e
+uma linha em `profiles`; os índices ainda classificados como “unused” não são
+evidência para removê-los. Ainda não há carga real para medir latência,
+contenção ou capacidade. O remoto também mantém drift histórico em colunas,
+constraints e chave primária de `attempt_answers`; ele não foi removido nem
+sobrescrito por esta migration.
+
+Próximos passos, nesta ordem:
+
+1. **P0 — contrato de tentativa:** alinhar a RPC idempotente de cinco
+   parâmetros e o cliente para respostas discursivas e vínculo de versão; a
+   mudança deste lote corrige a assinatura legada de quatro parâmetros, não
+   altera o payload atual do app.
+2. **P0 — leitura de catálogo e busca:** separar metadados do pacote completo,
+   paginar detalhes e substituir as consultas `ILIKE '%termo%'` por um
+   contrato de busca indexado.
+3. **P1 — operação:** executar o teste PostgreSQL dedicado no GitHub Actions e
+   coletar métricas/planos com dados sintéticos representativos antes de
+   remover qualquer índice marcado como não utilizado.
+4. **P1 — drift remoto:** reconciliar objetos extras individualmente, com
+   inventário e revisão de dependências; não aplicar o SQL de `db diff` como
+   migration de produção.

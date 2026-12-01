@@ -18,9 +18,10 @@ class ImportDiagnosticEvent {
   final bool consentGiven;
   final String? userId;
 
-  String get id => sha256.convert(utf8.encode(
-    '$timestamp$eventType${jsonEncode(payload)}',
-  )).toString().substring(0, 16);
+  String get id => sha256
+      .convert(utf8.encode('$timestamp$eventType${jsonEncode(payload)}'))
+      .toString()
+      .substring(0, 16);
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -48,22 +49,31 @@ class ImportDiagnosticEvent {
 enum ImportDiagnosticEventType {
   /// Extração de PDF concluída.
   extractionCompleted,
+
   /// OCR processado.
   ocrCompleted,
+
   /// Parser finalizado.
   parsingCompleted,
+
   /// Quality gate avaliado.
   qualityGateEvaluated,
+
   /// Questão marcada pelo usuário.
   questionFlagged,
+
   /// Edição manual feita pelo usuário.
   manualEdit,
+
   /// Publicação tentada.
   publishAttempted,
+
   /// Publicação bem-sucedida.
   publishSucceeded,
+
   /// Publicação falhou.
   publishFailed,
+
   /// Outro evento.
   other,
 }
@@ -111,7 +121,9 @@ class DiagnosticQueue {
   Future<void> pruneOldEvents() async {
     final queue = await _load();
     final cutoff = DateTime.now().subtract(const Duration(days: 30));
-    final pruned = queue.where((e) => e.timestamp.isAfter(cutoff)).toList(growable: false);
+    final pruned = queue
+        .where((e) => e.timestamp.isAfter(cutoff))
+        .toList(growable: false);
     await _save(pruned);
   }
 
@@ -133,7 +145,11 @@ class DiagnosticQueue {
     if (raw == null) return [];
     final json = jsonDecode(raw) as List;
     return json
-        .map((e) => ImportDiagnosticEvent.fromJson(Map<String, dynamic>.from(e as Map)))
+        .map(
+          (e) => ImportDiagnosticEvent.fromJson(
+            Map<String, dynamic>.from(e as Map),
+          ),
+        )
         .toList(growable: false);
   }
 

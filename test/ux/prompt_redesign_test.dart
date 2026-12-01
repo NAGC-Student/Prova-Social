@@ -3,12 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:prova_social/core/theme/app_theme.dart';
 import 'package:prova_social/core/widgets/source_badge.dart';
 import 'package:prova_social/domain/models/exam.dart';
+import 'package:prova_social/features/home/exam_details.dart';
 import 'package:prova_social/features/publish/publish_page.dart';
 import 'package:prova_social/features/result/result_page.dart';
 import 'package:prova_social/features/search/search_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Exam _exam() => const Exam(
+Exam _exam({int attempts = 12}) => Exam(
   id: 'real-result',
   title: 'Concurso público',
   category: 'Administrativo',
@@ -17,7 +18,7 @@ Exam _exam() => const Exam(
   year: 2024,
   sourceType: ExamSourceType.official,
   durationMinutes: 60,
-  attempts: 12,
+  attempts: attempts,
   questions: [
     Question(
       id: 'question-1',
@@ -71,7 +72,7 @@ void main() {
           data: const MediaQueryData(
             size: Size(320, 760),
             devicePixelRatio: 1,
-            textScaler: TextScaler.linear(1.25),
+            textScaler: TextScaler.linear(2.0),
           ),
           child: SearchPage(search: (_) async => [], onOpen: (_) {}),
         ),
@@ -85,10 +86,64 @@ void main() {
       scrollable: find.byType(Scrollable).last,
     );
     await tester.pumpAndSettle();
-
     expect(find.text('Português'), findsOneWidget);
     expect(find.text('Direito Constitucional'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('INEP'),
+      120,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('INEP'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Exam details remain scrollable at 2x text scale', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: MediaQuery(
+          data: const MediaQueryData(
+            size: Size(320, 800),
+            textScaler: TextScaler.linear(2.0),
+          ),
+          child: ExamDetails(exam: _exam(), onSave: () {}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final startExam = find.widgetWithText(FilledButton, 'Começar prova');
+    final saveExam = find.widgetWithText(
+      OutlinedButton,
+      'Salvar na biblioteca',
+    );
+    expect(tester.getRect(startExam).height, greaterThanOrEqualTo(48));
+    await tester.ensureVisible(saveExam);
+    await tester.pumpAndSettle();
+    expect(saveExam, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Exam details omit unavailable realization counts', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: ExamDetails(exam: _exam(attempts: 0)),
+      ),
+    );
+
+    expect(find.textContaining('realizações'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -99,7 +154,16 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      MaterialApp(theme: AppTheme.dark, home: const PublishPage()),
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: MediaQuery(
+          data: const MediaQueryData(
+            size: Size(360, 800),
+            textScaler: TextScaler.linear(2.0),
+          ),
+          child: const PublishPage(),
+        ),
+      ),
     );
 
     final pdf = tester.getTopLeft(find.text('Importar PDF'));
@@ -146,7 +210,10 @@ void main() {
       MaterialApp(
         theme: AppTheme.dark,
         home: MediaQuery(
-          data: const MediaQueryData(textScaler: TextScaler.linear(1.3)),
+          data: const MediaQueryData(
+            size: Size(360, 900),
+            textScaler: TextScaler.linear(2.0),
+          ),
           child: ResultPage(result: result),
         ),
       ),

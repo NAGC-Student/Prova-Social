@@ -265,25 +265,10 @@ class _QuizPageState extends State<QuizPage> with WidgetsBindingObserver {
           ],
         ),
         actions: [
-          if (!exam.isLocal)
+          if (!exam.isLocal && MediaQuery.sizeOf(context).width >= 400)
             IconButton(
               tooltip: 'Copiar link desta questão',
-              onPressed: () async {
-                final question = exam.questions[current];
-                await Clipboard.setData(
-                  ClipboardData(
-                    text: ShareLinkService.question(
-                      exam.id,
-                      question.id,
-                    ).toString(),
-                  ),
-                );
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Link da questão copiado.')),
-                  );
-                }
-              },
+              onPressed: _copyQuestionLink,
               icon: const Icon(Icons.ios_share_rounded),
             ),
           _ExamTimer(
@@ -291,15 +276,44 @@ class _QuizPageState extends State<QuizPage> with WidgetsBindingObserver {
             questionElapsed: questionElapsed,
             settings: timerSettings,
           ),
-          IconButton(
-            tooltip: 'Configurar tempo do Modo Foco',
-            onPressed: _openTimerSettings,
-            icon: Icon(
-              timerSettings.limitSeconds == null
-                  ? Icons.schedule_rounded
-                  : Icons.timer_rounded,
+          if (MediaQuery.sizeOf(context).width < 400)
+            PopupMenuButton<_QuizOverflowAction>(
+              tooltip: 'Mais opções da prova',
+              onSelected: (action) {
+                switch (action) {
+                  case _QuizOverflowAction.copyQuestionLink:
+                    unawaited(_copyQuestionLink());
+                  case _QuizOverflowAction.configureTimer:
+                    unawaited(_openTimerSettings());
+                }
+              },
+              itemBuilder: (context) => [
+                if (!exam.isLocal)
+                  const PopupMenuItem(
+                    value: _QuizOverflowAction.copyQuestionLink,
+                    child: Text('Copiar link desta questão'),
+                  ),
+                const PopupMenuItem(
+                  value: _QuizOverflowAction.configureTimer,
+                  child: Text('Configurar tempo do Modo Foco'),
+                ),
+              ],
+              icon: const Icon(Icons.more_vert_rounded),
+              style: IconButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                tapTargetSize: MaterialTapTargetSize.padded,
+              ),
+            )
+          else
+            IconButton(
+              tooltip: 'Configurar tempo do Modo Foco',
+              onPressed: _openTimerSettings,
+              icon: Icon(
+                timerSettings.limitSeconds == null
+                    ? Icons.schedule_rounded
+                    : Icons.timer_rounded,
+              ),
             ),
-          ),
           const SizedBox(width: AppSpacing.sm),
         ],
         bottom: PreferredSize(
@@ -456,7 +470,8 @@ class _QuizPageState extends State<QuizPage> with WidgetsBindingObserver {
                                           onSelected: (answer) {
                                             if (finishing) return;
                                             setState(
-                                              () => answers[currentQuestionId] = answer,
+                                              () => answers[currentQuestionId] =
+                                                  answer,
                                             );
                                             unawaited(_persistDraft());
                                           },
@@ -482,9 +497,7 @@ class _QuizPageState extends State<QuizPage> with WidgetsBindingObserver {
                             onPrevious: current == 0
                                 ? null
                                 : () => _selectQuestion(current - 1),
-                            onNext: current == exam.questions.length - 1
-                                ? _openReview
-                                : () => _selectQuestion(current + 1),
+                            onNext: _advanceOrConfirm,
                             last: current == exam.questions.length - 1,
                           ),
                         ],
@@ -500,6 +513,19 @@ class _QuizPageState extends State<QuizPage> with WidgetsBindingObserver {
     ),
   );
 
+  Future<void> _copyQuestionLink() async {
+    final question = exam.questions[current];
+    await Clipboard.setData(
+      ClipboardData(
+        text: ShareLinkService.question(exam.id, question.id).toString(),
+      ),
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Link da questão copiado.')));
+  }
+
   Future<void> _retrySave() async {
     try {
       await draftStore.flush();
@@ -513,6 +539,93 @@ class _QuizPageState extends State<QuizPage> with WidgetsBindingObserver {
     questionElapsed.value = 0;
     setState(() => current = index);
     unawaited(_persistDraft());
+  }
+
+  Future<void> _advanceOrConfirm() async {
+    final decision = _decideNavigation(
+      answers: answers,
+      review: review,
+      current: current,
+      total: exam.questions.length,
+      action: _NavigationAction.next,
+    );
+
+    switch (decision) {
+      case _NavigationDecision.advance:
+        _selectQuestion(current + 1);
+        return;
+      case _NavigationDecision.openDeliveryReview:
+        _openDeliveryReview();
+        return;
+      case _NavigationDecision.navigate:
+        // Não deve acontecer para 'next', mas por segurança
+        _selectQuestion(current + 1);
+        return;
+      case _NavigationDecision.confirmAdvance:
+        break;
+    }
+
+    if (!mounted) return;
+    final action = await showModalBottomSheet<_AdvanceAction>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => _AdvanceConfirmSheet(
+        isUnanswered: answers[exam.questions[current].id] == null,
+        isMarked: review.contains(exam.questions[current].id),
+      ),
+    );
+
+    if (!mounted) return;
+    switch (action) {
+      case _AdvanceAction.stay:
+      case null:
+        break;
+      case _AdvanceAction.skip:
+        _selectQuestion(current + 1);
+    }
+  }
+
+  _NavigationDecision _decideNavigation({
+    required Map<String, int> answers,
+    required Set<String> review,
+    required int current,
+    required int total,
+    required _NavigationAction action,
+  }) {
+    // previous: sempre livre
+    if (action == _NavigationAction.previous) {
+      return _NavigationDecision.navigate;
+    }
+
+    // directNavigation (navegador numérico): sempre livre
+    if (action == _NavigationAction.directNavigation) {
+      return _NavigationDecision.navigate;
+    }
+
+    // reviewDelivery (ação explícita de revisar entrega): abre _DeliveryReview
+    if (action == _NavigationAction.reviewDelivery) {
+      return _NavigationDecision.openDeliveryReview;
+    }
+
+    // next em última questão: abre _DeliveryReview
+    if (action == _NavigationAction.next && current == total - 1) {
+      return _NavigationDecision.openDeliveryReview;
+    }
+
+    // next em demais questões
+    if (action == _NavigationAction.next) {
+      final questionId = exam.questions[current].id;
+      final isAnswered = answers.containsKey(questionId);
+      final isMarked = review.contains(questionId);
+
+      if (!isAnswered || isMarked) {
+        return _NavigationDecision.confirmAdvance;
+      }
+      return _NavigationDecision.advance;
+    }
+
+    return _NavigationDecision.navigate;
   }
 
   Future<void> _confirmExit() async {
@@ -568,7 +681,7 @@ class _QuizPageState extends State<QuizPage> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _openReview() async {
+  Future<void> _openDeliveryReview() async {
     final finish = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -756,23 +869,25 @@ class _ExamTimerState extends State<_ExamTimer> {
         }
         final shown = remaining ?? widget.elapsed.value;
         return Semantics(
-          liveRegion: remaining != null,
-          label: switch ((hidden, remaining)) {
-            (true, _) => 'Revelar cronômetro',
-            (false, null) => 'Ocultar cronômetro',
-            (false, final left?) =>
-              expired ? 'Tempo esgotado' : 'Tempo restante: ${_time(left)}',
-          },
+          // Não usar liveRegion para evitar anúncios contínuos
+          label: hidden
+              ? 'Revelar cronômetro'
+              : (remaining == null
+                    ? 'Ocultar cronômetro'
+                    : expired
+                    ? 'Tempo esgotado'
+                    : 'Tempo restante: ${_time(shown)}'),
           child: TextButton.icon(
             onPressed: () => setState(() => hidden = !hidden),
             style: TextButton.styleFrom(
               foregroundColor: expired ? scheme.error : null,
+              minimumSize: const Size(48, 48),
             ),
             icon: Icon(
               hidden ? Icons.visibility_off_outlined : Icons.timer_outlined,
               size: 18,
             ),
-            label: Text(hidden ? 'Oculto' : _time(shown)),
+            label: Text(hidden ? 'Revelar' : _time(shown)),
           ),
         );
       },
@@ -971,52 +1086,198 @@ class _QuestionStatus extends StatelessWidget {
   final int marked;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final compact = constraints.maxWidth < 420;
-      final counts = Wrap(
-        spacing: 12,
-        runSpacing: 4,
-        children: [Text('$answered respondidas'), Text('$marked para revisar')],
-      );
-      if (compact) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 420;
+        final counts = Wrap(
+          spacing: 12,
+          runSpacing: 4,
           children: [
-            Text(
-              'Questão ${current + 1} de $total',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 4),
-            DefaultTextStyle(
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                fontSize: AppTypography.small,
-              ),
-              child: counts,
-            ),
+            Text('$answered respondidas'),
+            Text('$marked para revisar'),
           ],
         );
-      }
-      return Row(
+        if (compact) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Questão ${current + 1} de $total',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 4),
+              DefaultTextStyle(
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: AppTypography.small,
+                ),
+                child: counts,
+              ),
+            ],
+          );
+        } else {
+          return Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Questão ${current + 1} de $total',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              DefaultTextStyle(
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: AppTypography.small,
+                ),
+                child: counts,
+              ),
+            ],
+          );
+        }
+      },
+    );
+  }
+}
+
+class _AlternativeTile extends StatefulWidget {
+  const _AlternativeTile({
+    required this.question,
+    required this.optionIndex,
+    required this.letter,
+    required this.active,
+    required this.onTap,
+  });
+  final Question question;
+  final int optionIndex;
+  final String letter;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  State<_AlternativeTile> createState() => _AlternativeTileState();
+}
+
+class _AlternativeTileState extends State<_AlternativeTile>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _scaleAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      duration: const Duration(milliseconds: 120),
+      vsync: this,
+    );
+    _scaleAnimation = Tween<double>(
+      begin: 1.0,
+      end: 0.97,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _handleTap() {
+    _controller.forward().then((_) => _controller.reverse());
+    widget.onTap();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final active = widget.active;
+    final disableAnimations =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final animationDuration = disableAnimations
+        ? Duration.zero
+        : AppMotion.of(context, AppMotion.fast);
+
+    final letterWidget = AnimatedContainer(
+      duration: animationDuration,
+      width: 36,
+      height: 36,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: active ? scheme.primary : scheme.surfaceContainerHighest,
+        shape: BoxShape.circle,
+      ),
+      child: Text(
+        widget.letter,
+        style: TextStyle(
+          color: active ? scheme.onPrimary : scheme.onSurface,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+
+    final contentWidget = QuestionOptionContent(
+      question: widget.question,
+      optionIndex: widget.optionIndex,
+    );
+
+    final checkWidget = active
+        ? Icon(Icons.check_circle_rounded, color: scheme.primary)
+        : const SizedBox.shrink();
+
+    final innerWidget = AnimatedContainer(
+      duration: animationDuration,
+      constraints: const BoxConstraints(minHeight: 60),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: active ? _quizSelectedSurface(context) : Colors.transparent,
+        border: Border.all(
+          color: active ? scheme.primary : scheme.outline,
+          width: active ? 2 : 1,
+        ),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Row(
         children: [
-          Expanded(
-            child: Text(
-              'Questão ${current + 1} de $total',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ),
-          DefaultTextStyle(
-            style: TextStyle(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              fontSize: AppTypography.small,
-            ),
-            child: counts,
-          ),
+          letterWidget,
+          const SizedBox(width: AppSpacing.md),
+          Expanded(child: contentWidget),
+          checkWidget,
         ],
-      );
-    },
-  );
+      ),
+    );
+
+    final semanticsLabel =
+        widget.question.media.any(
+          (item) => item.altText.trim() == 'Alternativa ${widget.letter}',
+        )
+        ? 'Alternativa ${widget.letter}, imagem'
+        : 'Alternativa ${widget.letter}, ${widget.question.options[widget.optionIndex]}';
+
+    // Use InkWell with custom border for ripple, innerWidget as child
+    // The ripple will be painted on the Material ancestor (provided by Scaffold/Page)
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: Semantics(
+        button: true,
+        selected: active,
+        label: semanticsLabel,
+        child: AnimatedBuilder(
+          animation: _scaleAnimation,
+          builder: (context, child) {
+            final scale = disableAnimations ? 1.0 : _scaleAnimation.value;
+            return Transform.scale(scale: scale, child: child);
+          },
+          child: InkWell(
+            onTap: _handleTap,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            splashColor: scheme.primary.withValues(alpha: 0.12),
+            highlightColor: scheme.primary.withValues(alpha: 0.08),
+            child: innerWidget,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _QuestionContent extends StatelessWidget {
@@ -1057,82 +1318,98 @@ class _QuestionContent extends StatelessWidget {
       ...List.generate(question.options.length, (index) {
         final active = selected == index;
         final letter = String.fromCharCode(65 + index);
-        return Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.md),
-          child: Semantics(
-            button: true,
-            selected: active,
-            label:
-                question.media.any(
-                  (item) => item.altText.trim() == 'Alternativa $letter',
-                )
-                ? 'Alternativa $letter, imagem'
-                : 'Alternativa $letter, ${question.options[index]}',
-            child: InkWell(
-              onTap: () => onSelected(index),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              child: AnimatedContainer(
-                duration: AppMotion.of(context, AppMotion.fast),
-                constraints: const BoxConstraints(minHeight: 60),
-                padding: const EdgeInsets.all(AppSpacing.md),
-                decoration: BoxDecoration(
-                  color: active
-                      ? _quizSelectedSurface(context)
-                      : Theme.of(context).colorScheme.surface,
-                  border: Border.all(
-                    color: active
-                        ? Theme.of(context).colorScheme.primary
-                        : Theme.of(context).colorScheme.outline,
-                    width: active ? 2 : 1,
-                  ),
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-                child: Row(
-                  children: [
-                    AnimatedContainer(
-                      duration: AppMotion.of(context, AppMotion.fast),
-                      width: 36,
-                      height: 36,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: active
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(context)
-                                  .colorScheme
-                                  .surfaceContainerHighest,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Text(
-                        letter,
-                        style: TextStyle(
-                          color: active
-                              ? Theme.of(context).colorScheme.onPrimary
-                              : Theme.of(context).colorScheme.onSurface,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: QuestionOptionContent(
-                        question: question,
-                        optionIndex: index,
-                      ),
-                    ),
-                    if (active)
-                      Icon(
-                        Icons.check_circle_rounded,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+        return _AlternativeTile(
+          question: question,
+          optionIndex: index,
+          letter: letter,
+          active: active,
+          onTap: () => onSelected(index),
         );
       }),
     ],
   );
+}
+
+enum _QuizOverflowAction { copyQuestionLink, configureTimer }
+
+enum _AdvanceAction { stay, skip }
+
+enum _NavigationAction { next, previous, directNavigation, reviewDelivery }
+
+enum _NavigationDecision {
+  advance,
+  confirmAdvance,
+  navigate,
+  openDeliveryReview,
+}
+
+class _AdvanceConfirmSheet extends StatelessWidget {
+  const _AdvanceConfirmSheet({
+    required this.isUnanswered,
+    required this.isMarked,
+  });
+  final bool isUnanswered;
+  final bool isMarked;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              isUnanswered && isMarked
+                  ? 'Questão sem resposta e marcada para revisão'
+                  : isUnanswered
+                  ? 'Questão sem resposta'
+                  : 'Questão marcada para revisão',
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'O que deseja fazer?',
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () =>
+                        Navigator.pop(context, _AdvanceAction.stay),
+                    icon: const Icon(Icons.arrow_back_rounded),
+                    label: const Text('Continuar respondendo'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () =>
+                        Navigator.pop(context, _AdvanceAction.skip),
+                    icon: const Icon(Icons.skip_next_rounded),
+                    label: const Text('Pular mesmo assim'),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _FocusActions extends StatelessWidget {
@@ -1306,7 +1583,7 @@ class _MobileQuestionStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 46,
+    height: 48,
     child: ListView.separated(
       scrollDirection: Axis.horizontal,
       itemCount: total,
@@ -1314,7 +1591,7 @@ class _MobileQuestionStrip extends StatelessWidget {
       itemBuilder: (_, index) {
         final questionId = questions[index].id;
         return SizedBox(
-          width: 44,
+          width: 48,
           child: _NumberButton(
             index: index,
             current: current == index,
@@ -1348,49 +1625,54 @@ class _NumberButton extends StatelessWidget {
         'Questão ${index + 1}${answered ? ', respondida' : ', não respondida'}${marked ? ', marcada para revisão' : ''}',
     selected: current,
     button: true,
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadius.sm),
-      child: AnimatedContainer(
-        duration: AppMotion.of(context, AppMotion.fast),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: current
-              ? Theme.of(context).colorScheme.primary
-              : answered
-              ? _quizSelectedSurface(context)
-              : Theme.of(context).colorScheme.surface,
-          border: Border.all(
-            color: marked
-                ? EmeraldColors.warning
-                : current
-                ? Theme.of(context).colorScheme.primary
-                : Theme.of(context).colorScheme.outline,
-            width: marked ? 2 : 1,
-          ),
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-        ),
-        child: Stack(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        child: AnimatedContainer(
+          duration: AppMotion.of(context, AppMotion.fast),
           alignment: Alignment.center,
-          children: [
-            Text(
-              '${index + 1}',
-              style: TextStyle(
-                color: current ? Theme.of(context).colorScheme.onPrimary : null,
-                fontWeight: FontWeight.w700,
-              ),
+          decoration: BoxDecoration(
+            color: current
+                ? Theme.of(context).colorScheme.primary
+                : answered
+                ? _quizSelectedSurface(context)
+                : Theme.of(context).colorScheme.surface,
+            border: Border.all(
+              color: marked
+                  ? EmeraldColors.warning
+                  : current
+                  ? Theme.of(context).colorScheme.primary
+                  : Theme.of(context).colorScheme.outline,
+              width: marked ? 2 : 1,
             ),
-            if (answered && !current)
-              Positioned(
-                right: 3,
-                bottom: 3,
-                child: Icon(
-                  Icons.check_rounded,
-                  size: 10,
-                  color: Theme.of(context).colorScheme.primary,
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Text(
+                '${index + 1}',
+                style: TextStyle(
+                  color: current
+                      ? Theme.of(context).colorScheme.onPrimary
+                      : null,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-          ],
+              if (answered && !current)
+                Positioned(
+                  right: 3,
+                  bottom: 3,
+                  child: Icon(
+                    Icons.check_rounded,
+                    size: 10,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     ),
@@ -1504,22 +1786,18 @@ class _DeliveryReview extends StatelessWidget {
               const SizedBox(height: AppSpacing.sm),
               Wrap(
                 spacing: AppSpacing.sm,
-                children: review
-                    .map(
-                      (questionId) {
-                        final index = questions.indexWhere((q) => q.id == questionId);
-                        if (index < 0) return const SizedBox.shrink();
-                        return ActionChip(
-                          avatar: const Icon(
-                            Icons.bookmark_outline_rounded,
-                            size: 16,
-                          ),
-                          label: Text('${index + 1}'),
-                          onPressed: () => onQuestion(index),
-                        );
-                      },
-                    )
-                    .toList(),
+                children: review.map((questionId) {
+                  final index = questions.indexWhere((q) => q.id == questionId);
+                  if (index < 0) return const SizedBox.shrink();
+                  return ActionChip(
+                    avatar: const Icon(
+                      Icons.bookmark_outline_rounded,
+                      size: 16,
+                    ),
+                    label: Text('${index + 1}'),
+                    onPressed: () => onQuestion(index),
+                  );
+                }).toList(),
               ),
               const SizedBox(height: AppSpacing.lg),
             ],

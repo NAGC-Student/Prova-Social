@@ -1,11 +1,10 @@
-import 'dart:convert';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/source_badge.dart';
 import '../../core/backend/attempt_draft_store.dart';
 import '../../core/backend/attempt_sync_service.dart';
@@ -203,6 +202,8 @@ class ResultPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wrongQuestionsExam = result.wrongQuestionsExam;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Resultado')),
       body: ListView(
@@ -214,166 +215,112 @@ class ResultPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: EmeraldColors.surfaceHighlight,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(26),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'PROVA CONCLUÍDA',
-                            style: TextStyle(
-                              color: EmeraldColors.primaryLight,
-                              fontSize: AppTypography.caption,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1.2,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            result.correctableCount == 0
-                                ? '—'
-                                : '${result.scorePercent}%',
-                            style: const TextStyle(
-                              color: EmeraldColors.textPrimary,
-                              fontSize: AppTypography.score,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -3,
-                            ),
-                          ),
-                          Text(
-                            result.correctableCount == 0
-                                ? 'Nenhuma questão tem gabarito para corrigir'
-                                : '${result.correct} de ${result.correctableCount} questões corrigíveis',
-                            style: const TextStyle(
-                              color: EmeraldColors.textPrimary,
-                              fontSize: AppTypography.headline,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          const Text(
-                            'Confira seu desempenho e revise as questões quando quiser.',
-                            style: TextStyle(color: EmeraldColors.textPrimary),
-                          ),
-                        ],
-                      ),
-                    ),
+                  // Main score card
+                  _ScoreCard(
+                    scorePercent: result.scorePercent,
+                    correct: result.correct,
+                    correctableCount: result.correctableCount,
+                    examTitle: result.exam.title,
                   ),
                   const SizedBox(height: 18),
+                  // Key metrics row
                   Row(
                     children: [
                       Expanded(
-                        child: _Stat(
+                        child: _MetricCard(
                           value: _time(result.durationSeconds),
                           label: 'Tempo total',
+                          icon: Icons.timer_outlined,
+                          color: scheme.primary,
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: _Stat(
+                        child: _MetricCard(
                           value: '${result.correct}',
                           label: 'Corretas',
+                          icon: Icons.check_circle_outline_rounded,
+                          color: EmeraldColors.primary,
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: _Stat(
+                        child: _MetricCard(
                           value:
                               '${result.exam.questions.length - result.correct}',
                           label: 'Revisar',
+                          icon: Icons.fact_check_outlined,
+                          color: scheme.secondary,
                         ),
                       ),
                     ],
                   ),
-                  if (wrongQuestionsExam != null) ...[
-                    const SizedBox(height: 14),
-                    FilledButton.icon(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => QuizPage(
-                            exam: wrongQuestionsExam,
-                            syncService: syncService,
-                            draftStore: draftStore,
+                  const SizedBox(height: 14),
+                  // Actions row
+                  Row(
+                    children: [
+                      if (wrongQuestionsExam != null) ...[
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => QuizPage(
+                                  exam: wrongQuestionsExam,
+                                  syncService: syncService,
+                                  draftStore: draftStore,
+                                ),
+                              ),
+                            ),
+                            icon: const Icon(Icons.replay_rounded),
+                            label: Text(
+                              wrongQuestionsExam.questions.length == 1
+                                  ? 'Refazer 1 questão errada'
+                                  : 'Refazer ${wrongQuestionsExam.questions.length} questões erradas',
+                            ),
                           ),
                         ),
+                        const SizedBox(width: 10),
+                      ],
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => ReviewPage(result: result),
+                            ),
+                          ),
+                          icon: const Icon(Icons.fact_check_outlined),
+                          label: const Text('Abrir revisão das questões'),
+                        ),
                       ),
-                      icon: const Icon(Icons.replay_rounded),
-                      label: Text(
-                        wrongQuestionsExam.questions.length == 1
-                            ? 'Refazer 1 questão errada'
-                            : 'Refazer ${wrongQuestionsExam.questions.length} questões erradas',
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 8),
-                  _HistoryWrongPracticeButton(
-                    result: result,
-                    syncService: syncService,
-                  ),
-                  const SizedBox(height: 22),
-                  Wrap(
-                    spacing: 16,
-                    runSpacing: 8,
-                    children: [
-                      Text('Erradas: ${result.wrongQuestionIndices.length}'),
-                      Text('Em branco: ${result.unanswered}'),
-                      Text('Marcadas: ${result.markedForReview.length}'),
                     ],
                   ),
-                  const SizedBox(height: 16),
-                  SourceBadge(sourceType: result.exam.sourceType),
-                  Text(
-                    [
-                      if (result.exam.board case final board?) 'Banca: $board',
-                      if (result.exam.institution case final institution?)
-                        'Instituição: $institution',
-                      ?result.exam.instance,
-                      if (result.exam.year case final year?) '$year',
-                      result.exam.author,
-                    ].join(' · '),
+                  const SizedBox(height: 22),
+                  // Counters
+                  _CountersRow(
+                    wrong: result.wrongQuestionIndices.length,
+                    unanswered: result.unanswered,
+                    marked: result.markedForReview.length,
                   ),
-                  if (result.exam.safeSourceUrl case final sourceUrl?)
-                    TextButton.icon(
-                      onPressed: () => launchUrl(sourceUrl),
-                      icon: const Icon(Icons.open_in_new),
-                      label: const Text('Abrir fonte'),
-                    ),
+                  const SizedBox(height: 18),
+                  // Exam info
+                  _ExamInfoCard(exam: result.exam),
+                  // Performance by topic
                   if (result.byTopic.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      'Desempenho por assunto',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
+                    const SizedBox(height: 18),
+                    _SectionTitle('Desempenho por assunto'),
                     const SizedBox(height: 10),
                     for (final topic in result.byTopic.entries)
-                      _TopicPerformance(
+                      _TopicPerformanceCard(
                         topic: topic.key,
                         correct: topic.value.correct,
                         total: topic.value.total,
                       ),
                   ],
-                  const SizedBox(height: 16),
-                  FilledButton.icon(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => ReviewPage(result: result),
-                      ),
-                    ),
-                    icon: const Icon(Icons.fact_check_outlined),
-                    label: const Text('Abrir revisão das questões'),
-                  ),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton.icon(
-                      onPressed: () => _copyJson(context),
-                      icon: const Icon(Icons.copy_rounded),
-                      label: const Text('Copiar resultado JSON'),
-                    ),
+                  // History practice button
+                  const SizedBox(height: 18),
+                  _HistoryWrongPracticeButton(
+                    result: result,
+                    syncService: syncService,
                   ),
                 ],
               ),
@@ -382,19 +329,6 @@ class ResultPage extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  Future<void> _copyJson(BuildContext context) async {
-    await Clipboard.setData(
-      ClipboardData(
-        text: const JsonEncoder.withIndent('  ').convert(result.toJson()),
-      ),
-    );
-    if (context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Resultado JSON copiado.')));
-    }
   }
 
   static String _time(int value) =>
@@ -477,23 +411,14 @@ class _HistoryWrongPracticeButtonState
         ),
       );
       if (outcome.availableCount == 0) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Ainda não há questões respondidas incorretamente que atendam a esses filtros.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            if (_topic != null || _examId != null || _days != null)
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: () => _editFilters(history: snapshot.data!.values),
-                  icon: const Icon(Icons.tune_rounded),
-                  label: const Text('Ajustar filtros'),
-                ),
-              ),
-          ],
+        return EmptyState(
+          icon: Icons.filter_list_off_rounded,
+          title: 'Nenhuma questão para revisar',
+          message: (_topic != null || _examId != null || _days != null)
+              ? 'Ainda não há questões respondidas incorretamente que atendam a esses filtros.'
+              : 'Ainda não há questões respondidas incorretamente no histórico.',
+          secondaryActionLabel: 'Ajustar filtros',
+          onSecondaryAction: () => _editFilters(history: snapshot.data!.values),
         );
       }
 
@@ -570,6 +495,7 @@ class _HistoryWrongPracticeButtonState
                 DropdownButtonFormField<String?>(
                   initialValue: topic,
                   decoration: const InputDecoration(labelText: 'Assunto'),
+                  hint: const Text('Todos os assuntos'),
                   items: [
                     const DropdownMenuItem<String?>(
                       value: null,
@@ -693,73 +619,371 @@ class _WrongPracticeFilter {
   final int? days;
 }
 
-class _TopicPerformance extends StatelessWidget {
-  const _TopicPerformance({
+class _ScoreCard extends StatelessWidget {
+  const _ScoreCard({
+    required this.scorePercent,
+    required this.correct,
+    required this.correctableCount,
+    required this.examTitle,
+  });
+  final int scorePercent;
+  final int correct;
+  final int correctableCount;
+  final String examTitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              scheme.primaryContainer,
+              scheme.primaryContainer.withValues(alpha: 0.8),
+            ],
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(26),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: scheme.primary,
+                  borderRadius: BorderRadius.circular(9999),
+                ),
+                child: Text(
+                  'PROVA CONCLUÍDA',
+                  style: TextStyle(
+                    color: scheme.onPrimary,
+                    fontSize: AppTypography.caption,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                examTitle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: scheme.onSurfaceVariant,
+                  fontSize: AppTypography.small,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                correctableCount == 0 ? '—' : '$scorePercent%',
+                style: TextStyle(
+                  color: scheme.onPrimaryContainer,
+                  fontSize: AppTypography.score,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -3,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                correctableCount == 0
+                    ? 'Nenhuma questão tem gabarito para corrigir'
+                    : '$correct de $correctableCount questões corrigíveis',
+                style: TextStyle(
+                  color: scheme.onPrimaryContainer.withValues(alpha: 0.9),
+                  fontSize: AppTypography.headline,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Confira seu desempenho e revise as questões quando quiser.',
+                style: TextStyle(
+                  color: scheme.onPrimaryContainer.withValues(alpha: 0.8),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MetricCard extends StatelessWidget {
+  const _MetricCard({
+    required this.value,
+    required this.label,
+    required this.icon,
+    required this.color,
+  });
+  final String value;
+  final String label;
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      elevation: 1,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            Icon(icon, color: color, size: 28),
+            const SizedBox(height: 8),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: AppTypography.titleLarge,
+                fontWeight: FontWeight.w900,
+                color: scheme.onSurface,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: AppTypography.caption,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CountersRow extends StatelessWidget {
+  const _CountersRow({
+    required this.wrong,
+    required this.unanswered,
+    required this.marked,
+  });
+  final int wrong;
+  final int unanswered;
+  final int marked;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: [
+        _CounterChip(
+          label: 'Erradas',
+          value: wrong,
+          icon: Icons.close_rounded,
+          color: scheme.error,
+        ),
+        _CounterChip(
+          label: 'Em branco',
+          value: unanswered,
+          icon: Icons.remove_circle_outline_rounded,
+          color: scheme.tertiary,
+        ),
+        _CounterChip(
+          label: 'Marcadas',
+          value: marked,
+          icon: Icons.flag_outlined,
+          color: scheme.secondary,
+        ),
+      ],
+    );
+  }
+}
+
+class _CounterChip extends StatelessWidget {
+  const _CounterChip({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.color,
+  });
+  final String label;
+  final int value;
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 18, color: color),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: AppTypography.caption,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              Text(
+                value.toString(),
+                style: TextStyle(
+                  fontSize: AppTypography.body,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ExamInfoCard extends StatelessWidget {
+  const _ExamInfoCard({required this.exam});
+  final Exam exam;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SourceBadge(sourceType: exam.sourceType),
+            const SizedBox(height: 8),
+            Text(
+              [
+                if (exam.board case final board?) 'Banca: $board',
+                if (exam.institution case final institution?)
+                  'Instituição: $institution',
+                ?exam.instance,
+                if (exam.year case final year?) '$year',
+                exam.author,
+              ].join(' · '),
+              style: TextStyle(
+                color: scheme.onSurfaceVariant,
+                fontSize: AppTypography.small,
+              ),
+            ),
+            if (exam.safeSourceUrl case final sourceUrl?) ...[
+              const SizedBox(height: 12),
+              TextButton.icon(
+                onPressed: () => launchUrl(sourceUrl),
+                icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                label: const Text('Abrir fonte'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: Theme.of(context).textTheme.titleMedium
+        ?.copyWith(fontWeight: FontWeight.w700),
+  );
+}
+
+class _TopicPerformanceCard extends StatelessWidget {
+  const _TopicPerformanceCard({
     required this.topic,
     required this.correct,
     required this.total,
   });
-
   final String topic;
   final int correct;
   final int total;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: Semantics(
-      container: true,
-      label: '$topic: $correct de $total acertos',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final percent = total == 0 ? 0.0 : correct / total;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Semantics(
+          container: true,
+          label: '$topic: $correct de $total acertos',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: Text(topic)),
-              const SizedBox(width: 12),
-              Text('$correct/$total'),
+              Row(
+                children: [
+                  Expanded(child: Text(topic)),
+                  const SizedBox(width: 12),
+                  Text(
+                    '$correct/$total',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              LinearProgressIndicator(
+                value: percent.clamp(0.0, 1.0),
+                semanticsLabel: 'Desempenho em $topic',
+                semanticsValue: '${(percent * 100).round()}%',
+                minHeight: 6,
+                borderRadius: BorderRadius.circular(3),
+                backgroundColor: scheme.surfaceContainerHighest,
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  percent >= 0.7
+                      ? EmeraldColors.primary
+                      : percent >= 0.4
+                      ? scheme.tertiary
+                      : scheme.error,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${(percent * 100).round()}% de acerto',
+                style: TextStyle(
+                  fontSize: AppTypography.caption,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 6),
-          LinearProgressIndicator(
-            value: total == 0 ? 0 : correct / total,
-            semanticsLabel: 'Desempenho em $topic',
-            semanticsValue: '${(correct / total * 100).round()}%',
-          ),
-        ],
+        ),
       ),
-    ),
-  );
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat({required this.value, required this.label});
-  final String value;
-  final String label;
-  @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        children: [
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: AppTypography.titleLarge,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: AppTypography.caption,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
+    );
+  }
 }

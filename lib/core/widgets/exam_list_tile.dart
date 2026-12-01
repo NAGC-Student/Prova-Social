@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'package:prova_social/core/theme/app_theme.dart';
+import 'package:prova_social/core/widgets/brand.dart';
+import 'package:prova_social/core/widgets/source_badge.dart';
 import 'package:prova_social/domain/models/exam.dart';
 
 /// Tile padronizado para exibição de provas em listas.
@@ -157,15 +159,15 @@ class _ExamListTileContent extends StatelessWidget {
                   _buildActionButtons(context, theme),
                 ],
               ),
-          if (exam.year != null || exam.category.isNotEmpty) ...[
-            SizedBox(height: AppSpacing.xs),
-            Text(
-              _buildSubtitle(),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
+              if (exam.year != null || exam.category.isNotEmpty) ...[
+                SizedBox(height: AppSpacing.xs),
+                Text(
+                  _buildSubtitle(),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -198,18 +200,13 @@ class _ExamListTileContent extends StatelessWidget {
               child: Image.network(
                 exam.logoUrl!,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Icon(
-                  Icons.menu_book_outlined,
-                  color: theme.colorScheme.onSurfaceVariant,
+                errorBuilder: (_, _, _) => BrandIcon(
                   size: 20,
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
             )
-          : Icon(
-              Icons.menu_book_outlined,
-              color: theme.colorScheme.onSurfaceVariant,
-              size: 20,
-            ),
+          : BrandIcon(size: 20, color: theme.colorScheme.onSurfaceVariant),
     );
   }
 
@@ -251,29 +248,38 @@ class _ExamListTileContent extends StatelessWidget {
   Widget _buildMetadata(BuildContext context, ThemeData theme) {
     final metadata = <Widget>[];
 
+    // Procedência
+    metadata.add(SourceBadge(sourceType: exam.sourceType, compact: true));
+
     // Questões e duração
-    metadata.add(_MetadataChip(
-      icon: Icons.quiz_outlined,
-      label: '${exam.questions.length} questões',
-      compact: compact,
-    ));
+    metadata.add(
+      _MetadataChip(
+        icon: Icons.quiz_outlined,
+        label: '${exam.questions.length} questões',
+        compact: compact,
+      ),
+    );
 
     if (exam.durationMinutes > 0) {
-      metadata.add(_MetadataChip(
-        icon: Icons.timer_outlined,
-        label: '${exam.durationMinutes} min',
-        compact: compact,
-      ));
+      metadata.add(
+        _MetadataChip(
+          icon: Icons.timer_outlined,
+          label: '${exam.durationMinutes} min',
+          compact: compact,
+        ),
+      );
     }
 
     // Disciplinas
     if (exam.topics.isNotEmpty) {
-      metadata.add(_MetadataChip(
-        icon: Icons.subject_outlined,
-        label: exam.topics.take(2).join(', '),
-        compact: compact,
-        isEllipsis: exam.topics.length > 2,
-      ));
+      metadata.add(
+        _MetadataChip(
+          icon: Icons.subject_outlined,
+          label: exam.topics.take(2).join(', '),
+          compact: compact,
+          isEllipsis: exam.topics.length > 2,
+        ),
+      );
     }
 
     return Wrap(
@@ -315,30 +321,52 @@ class _ExamListTileContent extends StatelessWidget {
   }
 
   Widget _buildStateBadge(BuildContext context, ThemeData theme) {
-    final (label, color) = switch (state) {
-      ExamTileState.inProgress => ('Em andamento', theme.colorScheme.primary),
-      ExamTileState.completed => ('Concluída', EmeraldColors.primary),
-      ExamTileState.saved => ('Salva', theme.colorScheme.secondary),
-      _ => ('', theme.colorScheme.onSurfaceVariant),
+    final (label, color, icon) = switch (state) {
+      ExamTileState.inProgress => (
+        'Em andamento',
+        theme.colorScheme.primary,
+        Icons.schedule_rounded,
+      ),
+      ExamTileState.completed => (
+        'Concluída',
+        EmeraldColors.primary,
+        Icons.check_circle_rounded,
+      ),
+      ExamTileState.saved => (
+        'Salva',
+        theme.colorScheme.secondary,
+        Icons.bookmark_rounded,
+      ),
+      _ => ('', theme.colorScheme.onSurfaceVariant, Icons.circle_outlined),
     };
 
     if (label.isEmpty) return const SizedBox.shrink();
 
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.xs,
-      ),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppRadius.full),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
-      ),
-      child: Text(
-        label,
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: color,
-          fontWeight: FontWeight.w600,
+    return Semantics(
+      label: 'Estado da prova: $label',
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.xs,
+        ),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(AppRadius.full),
+          border: Border.all(color: color.withValues(alpha: 0.4)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 12, color: color),
+            SizedBox(width: AppSpacing.xs),
+            Text(
+              label,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -386,7 +414,9 @@ class _MetadataChip extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
                 fontWeight: FontWeight.w500,
               ),
-              overflow: isEllipsis ? TextOverflow.ellipsis : TextOverflow.visible,
+              overflow: isEllipsis
+                  ? TextOverflow.ellipsis
+                  : TextOverflow.visible,
               maxLines: 1,
             ),
           ),
@@ -397,12 +427,7 @@ class _MetadataChip extends StatelessWidget {
 }
 
 /// Estados possíveis do tile.
-enum ExamTileState {
-  idle,
-  inProgress,
-  completed,
-  saved,
-}
+enum ExamTileState { idle, inProgress, completed, saved }
 
 /// Dados de tópicos para o tile.
 extension ExamTopics on Exam {

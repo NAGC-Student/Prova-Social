@@ -720,6 +720,9 @@ Ao finalizar:
 5. Explicar riscos e pendências reais.
 6. Não afirmar que algo foi testado se não foi possível executar.
 7. Não fazer commit/push/tag/release sem autorização.
+8. Atualizar os arquivos Markdown diretamente relacionados a cada rodada,
+   registrando mudanças, verificações, limites e pendências; não encerrar uma
+   rodada com a documentação relevante desatualizada.
 
 ## 24. Primeira tarefa ao receber este contexto
 

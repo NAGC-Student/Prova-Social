@@ -1,33 +1,50 @@
+// ignore_for_file: avoid_print
+
 import 'dart:io';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prova_social/core/import/pdf_text_extractor.dart';
 
+final _esaPdf = File(
+  'build/qa/military-exams/exercito/esa-2024-prova-geral.pdf',
+);
+
 void main() {
-  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-      .setMockMethodCallHandler(
-        const MethodChannel('plugins.flutter.io/path_provider'),
-        (call) async => Directory.systemTemp.path,
+  test(
+    'extrair texto ESA 2024 para analise de layout',
+    () async {
+      final stopwatch = Stopwatch()..start();
+      final result = await const PdfTextExtractor().extract(
+        await _esaPdf.readAsBytes(),
+        sourceName: _esaPdf.path,
       );
-  @Timeout(Duration(minutes: 8))
-  testWidgets('extrair texto ESA 2024 para analise de layout', (tester) async {
-    final path =
-        'build/qa/military-exams/exercito/esa-2024-prova-geral.pdf';
-    final bytes = await File(path).readAsBytes();
-    print('===== ESA 2024 =====');
-    final result = await const PdfTextExtractor().extract(
-      bytes,
-      sourceName: path,
-    );
-    print(
-      'pages=${result.pageCount} pagesWithText=${result.pagesWithText} unreadable=${result.unreadablePages}',
-    );
-    for (final page in result.pages) {
-      print(
-        '--- page ${page.pageNumber} source=${page.source} chars=${page.text.length} warning=${page.warning} ---',
+      stopwatch.stop();
+      expect(result.pageCount, greaterThan(0));
+      expect(result.pagesWithText, greaterThan(0));
+
+      final output = StringBuffer(
+        'pages=${result.pageCount} pagesWithText=${result.pagesWithText} '
+        'unreadable=${result.unreadablePages} elapsedMs=${stopwatch.elapsedMilliseconds}\n',
       );
-      print(page.text);
-    }
-  });
+      for (final page in result.pages) {
+        output
+          ..writeln(
+            '--- page ${page.pageNumber} source=${page.source} '
+            'chars=${page.text.length} warning=${page.warning} ---',
+          )
+          ..writeln(page.text);
+      }
+
+      final report = File('build/qa/esa-2024-extract.txt')
+        ..parent.createSync(recursive: true);
+      await report.writeAsString(output.toString());
+      print('Extração ESA salva em ${report.path} (${stopwatch.elapsed}).');
+    },
+    timeout: const Timeout(Duration(minutes: 10)),
+    skip: Platform.environment['PROVA_SOCIAL_RUN_ESA_PROBE'] == '1'
+        ? _esaPdf.existsSync()
+              ? null
+              : 'ESA 2024 ausente; execute python3 qa/update_corpus.py para preparar o corpus local.'
+        : 'Probe de diagnóstico opt-in: defina PROVA_SOCIAL_RUN_ESA_PROBE=1.',
+  );
 }

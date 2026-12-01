@@ -6,8 +6,10 @@ de 80 questões distribuídas em duas colunas.
 
 O manifesto `import_corpus.json` registra o hash do PDF, a procedência e os
 limites de uso, além do hash do parser e das expectativas usadas como snapshot
-de regressão. Mudanças intencionais no fixture ou no parser exigem revisar e
-atualizar esse snapshot junto dos testes. O PDF VUNESP também consta no
+de regressão. O hash do parser é um fingerprint do código, não do resultado da
+extração; as expectativas dos testes não substituem ground truth autorizado.
+Mudanças intencionais no fixture ou no parser exigem revisar e atualizar esse
+snapshot junto dos testes. O PDF VUNESP também consta no
 manifesto como fornecido pelo responsável para QA local; o status de licença
 está explicitamente não verificado, e isso não autoriza catálogo ou
 redistribuição.

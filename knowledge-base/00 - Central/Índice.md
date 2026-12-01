@@ -1,7 +1,7 @@
 ---
 tipo: indice
 status: VALIDADO
-atualizado: 2026-11-10
+atualizado: 2026-11-30
 ---
 
 # Prova Social — índice do vault
@@ -23,6 +23,7 @@ requisitos sem autorização.
 - [[../09 - Auditoria/Inventário|Inventário]]
 - [[../09 - Auditoria/Hipóteses|Hipóteses]]
 - [[../09 - Auditoria/Documentação e Divergências|Divergências documentais]]
+- [[../09 - Auditoria/Auditoria Geral 2026-11-30|Auditoria geral — 2026-11-30]]
 
 ## Pastas por assunto e tipo
 
@@ -40,10 +41,12 @@ requisitos sem autorização.
 - [[../04 - Infraestrutura/Dados e Segurança|Infraestrutura]] — Supabase, armazenamento, ambiente e segurança.
 - [[../04 - Infraestrutura/Inventário de Persistência e Dados|Inventário de persistência e dados]] — três trilhas de SQL, chaves locais e contratos de RPC.
 - [[../05 - Qualidade/Validação Atual|Qualidade]] — verificações, limites e regressões.
+- [[../05 - Qualidade/Benchmark de Recursos do Pipeline de Importação|Baseline de recursos da importação]] — viabilidade e medições ainda pendentes.
+- [[../05 - Qualidade/Benchmark de OCR|Benchmark de OCR]] — comparação dos motores no mesmo aparelho e fixture.
 - [[../05 - Qualidade/Critério de Prontidão para Refatoração Global|Critério de prontidão]] — quando parar de acumular e começar a planejar.
 - [[../05 - Qualidade/Critérios de Qualidade de Código|Critérios de qualidade (SOLID/Clean Code)]] — a régua normativa da camada nova, com o método de verificação de cada regra.
 - [[../05 - Qualidade/Auditoria de Clean Code e SOLID medida|Auditoria de qualidade medida]] — onde cada violação está, com números reproduzíveis.
-- [[../05 - Qualidade/Matriz de dependências|Matriz de dependências]] — 125 pacotes resolvidos, gerada do lock com SHA-256 e data.
+- [[../05 - Qualidade/Matriz de dependências|Matriz de dependências]] — inventário gerado do lock com SHA-256 e data.
 - [[../06 - Decisões/ADR/README|Decisões / ADRs]] — 12 ADRs aceitos, licença incluída (distribuição restrita), e template.
 - [[../07 - Histórico/Releases/README|Histórico / releases]].
 - [[../07 - Histórico/Refatorações/README|Histórico / refatorações]].

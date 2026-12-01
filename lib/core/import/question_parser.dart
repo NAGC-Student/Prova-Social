@@ -279,8 +279,9 @@ const lowConfidenceQuestionThreshold = .80;
 extension QuestionFeasibilityExtension on ImportedQuestion {
   QuestionFeasibility get feasibility {
     if (warning != null) return QuestionFeasibility.fixable;
-    if (format == QuestionFormat.unknown)
+    if (format == QuestionFormat.unknown) {
       return QuestionFeasibility.notFeasible;
+    }
     if (statement.trim().length < 2) return QuestionFeasibility.notFeasible;
     if (format != QuestionFormat.openEnded) {
       if (options.length < 2) return QuestionFeasibility.notFeasible;
@@ -2046,10 +2047,7 @@ class QuestionParser {
           .trim();
       // Also handle "pattern TEXT" at start of segment (e.g. "2022 QUESTÃO 03")
       result = result
-          .replaceFirst(
-            RegExp('^' + pattern + r'\s+', caseSensitive: false),
-            '',
-          )
+          .replaceFirst(RegExp('^$pattern\\s+', caseSensitive: false), '')
           .trim();
     }
     return result.replaceAll(RegExp(r'\s+'), ' ').trim();

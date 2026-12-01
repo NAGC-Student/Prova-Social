@@ -13,6 +13,10 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final exam = Exam(
       id: 'exam',
       title: 'Prova longa',
@@ -42,7 +46,13 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: ResultPage(result: result, syncService: _testSyncService()),
+        home: MediaQuery(
+          data: const MediaQueryData(
+            size: Size(320, 800),
+            textScaler: TextScaler.linear(2.0),
+          ),
+          child: ResultPage(result: result, syncService: _testSyncService()),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -63,7 +73,14 @@ void main() {
     expect(find.text('Questão 2 · Errada'), findsOneWidget);
     expect(find.text('Enunciado 0'), findsNothing);
 
-    await tester.tap(find.text('Sem gabarito'));
+    final noKeyFilter = find.text('Sem gabarito');
+    await tester.dragUntilVisible(
+      noKeyFilter,
+      find.byType(SingleChildScrollView),
+      const Offset(-100, 0),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(noKeyFilter);
     await tester.pumpAndSettle();
     expect(find.text('Questão 4 · Sem gabarito'), findsOneWidget);
     expect(find.text('Exibidas: 1'), findsOneWidget);
@@ -104,12 +121,13 @@ void main() {
       durationSeconds: 30,
       finishedAt: DateTime.utc(2026, 10, 31),
     );
-
     await tester.pumpWidget(
       MaterialApp(
         home: ResultPage(result: result, syncService: _testSyncService()),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Filtros e quantidade'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Filtros e quantidade'));
     await tester.pumpAndSettle();
@@ -126,6 +144,8 @@ void main() {
       ),
       findsOneWidget,
     );
+    await tester.ensureVisible(find.text('Ajustar filtros'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Ajustar filtros'));
     await tester.pumpAndSettle();
     expect(find.text('Filtrar questões para revisar'), findsOneWidget);

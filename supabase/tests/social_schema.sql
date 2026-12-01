@@ -91,7 +91,7 @@ begin
       ('profile_follows', 'profile_follows_owner_insert'),
       ('question_comments', 'question_comments_public_read'),
       ('question_comments', 'question_comments_owner_insert'),
-      ('question_comments', 'question_comments_owner_update'),
+      ('question_comments', 'question_comments_authenticated_update'),
       ('question_comments', 'question_comments_owner_delete'),
       ('comment_votes', 'comment_votes_public_read'),
       ('comment_votes', 'comment_votes_owner_insert'),

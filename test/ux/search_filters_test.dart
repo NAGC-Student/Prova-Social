@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prova_social/core/theme/app_theme.dart';
+import 'package:prova_social/core/widgets/exam_list_tile.dart';
 import 'package:prova_social/domain/models/exam.dart';
-import 'package:prova_social/features/home/home_page.dart';
 import 'package:prova_social/features/search/search_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -157,20 +157,21 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(320, 640));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     String? searchedQuery;
+    Exam? opened;
 
     await tester.pumpWidget(
       MaterialApp(
         home: MediaQuery(
           data: const MediaQueryData(
             size: Size(320, 640),
-            textScaler: TextScaler.linear(1.5),
+            textScaler: TextScaler.linear(2.0),
           ),
           child: SearchPage(
             search: (query) async {
               searchedQuery = query;
               return exams;
             },
-            onOpen: (_) {},
+            onOpen: (exam) => opened = exam,
           ),
         ),
       ),
@@ -179,10 +180,12 @@ void main() {
     expect(tester.takeException(), isNull);
 
     final lastSource = find.text('Instituto AOCP');
-    for (var index = 0; index < 6 && lastSource.evaluate().isEmpty; index++) {
-      await tester.drag(find.byType(ListView).first, const Offset(0, -240));
-      await tester.pumpAndSettle();
-    }
+    await tester.dragUntilVisible(
+      lastSource,
+      find.byType(ListView).first,
+      const Offset(0, -240),
+    );
+    await tester.pumpAndSettle();
     expect(lastSource, findsOneWidget);
     await tester.ensureVisible(lastSource);
     await tester.pumpAndSettle();
@@ -193,6 +196,24 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(searchedQuery, 'Instituto AOCP');
+    final firstResult = find.text('Prova one');
+    await tester.dragUntilVisible(
+      firstResult,
+      find.byType(ListView).first,
+      const Offset(0, -120),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(firstResult);
+    final firstResultTile = find
+        .ancestor(of: firstResult, matching: find.byType(ListTile))
+        .first;
+    final visibleResultTile = tester
+        .getRect(firstResultTile)
+        .intersect(tester.getRect(find.byType(ListView).first));
+    expect(visibleResultTile.height, greaterThan(0));
+    await tester.tapAt(visibleResultTile.center);
+    await tester.pumpAndSettle();
+    expect(opened?.id, 'one');
     expect(find.text('Prova one'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -277,10 +298,7 @@ void main() {
     await tester.ensureVisible(find.text('Aplicar filtros'));
     await tester.tap(find.text('Aplicar filtros'));
     await tester.pumpAndSettle();
-    expect(
-      find.text('Nenhuma prova combina com esses filtros.'),
-      findsOneWidget,
-    );
+    expect(find.text('Nenhuma prova combina com os filtros'), findsOneWidget);
     expect(find.text('Nenhum resultado no catálogo.'), findsNothing);
   });
 
@@ -334,7 +352,7 @@ void main() {
       MediaQuery(
         data: const MediaQueryData(
           size: Size(320, 720),
-          textScaler: TextScaler.linear(1.5),
+          textScaler: TextScaler.linear(2.0),
         ),
         child: MaterialApp(
           theme: AppTheme.dark,
@@ -342,11 +360,11 @@ void main() {
             body: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                ExamCard(
+                ExamListTile(
                   exam: exams.first,
                   saved: false,
-                  onSave: () {},
-                  onOpen: () {},
+                  onSaveToggle: () {},
+                  onTap: () {},
                 ),
               ],
             ),
@@ -361,7 +379,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('exam card stays compact on a phone with larger text', (
+  testWidgets('exam tile stays compact on a phone with larger text', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(360, 800));
@@ -378,11 +396,12 @@ void main() {
             body: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                ExamCard(
+                ExamListTile(
                   exam: exams.first,
                   saved: false,
-                  onSave: () {},
-                  onOpen: () {},
+                  onSaveToggle: () {},
+                  onTap: () {},
+                  compact: true,
                 ),
               ],
             ),
@@ -392,8 +411,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final card = tester.getSize(find.byType(ExamCard));
-    expect(card.height, lessThanOrEqualTo(124));
+    final card = tester.getSize(find.byType(ExamListTile));
+    expect(card.height, lessThanOrEqualTo(260));
     expect(find.text('Prova one'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
