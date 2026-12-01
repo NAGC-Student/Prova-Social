@@ -7,7 +7,7 @@ nivel: {correcao: 3, testes: 2, acoplamento: 3, clareza: 4, seguranca: 3, robust
 fonte_codigo: [lib/features/auth/, lib/features/onboarding/, lib/core/navigation/share_link_service.dart, lib/features/share/share_link_page.dart, lib/core/backend/auth_repository.dart]
 sha: 05a8fc1aab92d43f58ad7da8b24e710f9874d281
 confianca: alta
-atualizado: 2026-11-04
+atualizado: 2026-12-01
 ---
 
 # Autenticação, visitante e deep links
@@ -16,10 +16,15 @@ atualizado: 2026-11-04
 
 O caminho principal funciona: visitante explora e resolve sem conta, login por
 e-mail/senha e Google usa o Supabase Auth, o onboarding é pulável, e os links
-`/provas/{id}` e `/provas/{id}/questoes/{id}` são validados e abertos no app. As
-maiores lacunas são a recuperação de senha incompleta, a ausência de reenvio de
-confirmação, a falta de teste de deep link real e o acoplamento da home ao
-cliente Supabase em vez do repositório. Classificação: **EVOLUIR**.
+`/provas/{id}` e `/provas/{id}/questoes/{id}` são validados e abertos no app. Em
+2026-12-01, a recuperação de senha ganhou o ciclo local completo: o evento
+`passwordRecovery` abre a tela de nova senha, que chama `updateUser`, valida a
+confirmação e informa falhas de link expirado. O cadastro agora permite
+reenviar a confirmação, informa o resultado e limita novas tentativas com
+cooldown local. Permanecem sem verificação o envio real de e-mail e o
+recebimento do deep link em dispositivo/navegador, além do acoplamento da home
+ao cliente Supabase.
+Classificação: **EVOLUIR**.
 
 ## Escopo e método
 
@@ -44,16 +49,16 @@ cliente Supabase em vez do repositório. Classificação: **EVOLUIR**.
 | Entrar sem conta | Funcional | `onboarding_page.dart:143-152` |
 | Login e-mail/senha | Funcional | `auth_page.dart:56-84`, `auth_repository.dart:29-33` |
 | Cadastro com nome | Funcional | `auth_page.dart:60-68`, `auth_repository.dart:18-27` |
-| Confirmação de e-mail | Parcial | `auth_page.dart:66-68` mostra aviso, mas não há reenvio |
+| Confirmação de e-mail | Parcial | `auth_page.dart` orienta a verificar entrada/spam e permite reenvio com feedback e cooldown |
 | Google OAuth | Funcional | `auth_repository.dart:35-41` |
-| Recuperar senha | Parcial | `auth_repository.dart:43-44` envia link; não há tela de nova senha |
+| Recuperar senha | Funcional local; callback real não verificado | `auth_repository.dart` envia e atualiza senha; `auth_gate.dart` trata o evento e testes cobrem o fluxo da tela |
 | Sessão observada na home | Funcional | `home_page.dart:59-77` escuta `onAuthStateChange` |
 | Ações autenticadas contextuais | Parcial | `home_page.dart:616-660`; cada chamador decide continuar |
 | Deep link de prova/questão | Funcional | `share_link_service.dart:16-35`, `share_link_page.dart:21-63` |
 | Redirect Web | Funcional | `supabase_config.dart:35-38` aponta para `/app/` |
 | Redirect Android | Funcional | `auth_repository.dart:15-16` e `AndroidManifest.xml:34-41` |
-| Recuperação de senha no app | Ausente | nenhuma rota/tela de `updateUser` |
-| Reenvio de confirmação | Ausente | nenhuma chamada `resend` |
+| Recuperação de senha no app | Funcional local | `AuthGate` escuta `passwordRecovery`; a tela valida e chama `updateUser` |
+| Reenvio de confirmação | Funcional local; entrega não verificada | `AuthRepository.resendSignupConfirmation`; testes de sucesso, cooldown e rate limit |
 | Biografia/avatar de perfil | Ausente | perfil só mostra nome/e-mail (área 4) |
 
 ## O que funciona
@@ -81,20 +86,33 @@ cliente Supabase em vez do repositório. Classificação: **EVOLUIR**.
 
 ## O que está parcial
 
-### Recuperação de senha não fecha o ciclo
+### Recuperação de senha fecha localmente; callback real ainda não foi validado
 
-`sendPasswordReset` envia o link com redirect para `/app/` ou para o esquema
-customizado (`auth_repository.dart:43-44`), mas o app não tem rota, tela ou
-chamada de `updateUser` para definir a nova senha. O link provavelmente abre a
-home; o usuário não consegue concluir a recuperação. Isso é uma lacuna de
-produto, não apenas de UI.
+`AuthGate` escuta `AuthChangeEvent.passwordRecovery`; quando o SDK processa o
+callback inicial ou recebido com o app aberto, a tela de nova senha valida a
+senha e sua confirmação e chama `AuthRepository.updatePassword`, que usa
+`updateUser(UserAttributes(password: ...))`. Erros conhecidos de link expirado
+ou inválido levam a uma orientação para entrar e solicitar outro link; a tela
+também informa falhas ocorridas ao salvar a senha.
 
-### Confirmação de e-mail sem reenvio
+Os testes de widget cobrem o evento, os estados de link expirado e o envio da
+nova senha. Isso não comprova entrega do e-mail, allowlist no Supabase, nem que
+Android ou Flutter Web abram o callback publicado; esses caminhos ainda exigem
+teste real.
 
-No cadastro, se `response.session == null`, a tela apenas informa “Confira seu
-e-mail” (`auth_page.dart:66-68`). Não há botão de reenviar, nem orientação para
-verificar spam, nem estado de “e-mail já confirmado”. Se o e-mail se perder, o
-usuário fica sem caminho.
+### Reenvio de confirmação implementado; entrega ainda não validada
+
+No cadastro, se `response.session == null`, a tela orienta a verificar a caixa
+de entrada e spam e oferece “Reenviar confirmação”. O `AuthRepository` chama
+`auth.resend` com `OtpType.signup` e o mesmo redirect usado pelo fluxo de login.
+Após sucesso, a tela informa que outro e-mail será enviado se a conta ainda
+precisar de confirmação e aplica cooldown de 60 segundos. Códigos de rate limit
+mostram orientação e também desativam temporariamente o botão.
+
+Os testes cobrem o reenvio bem-sucedido, o cooldown, o mapeamento de rate limit e
+a desativação do botão após limite. Eles não comprovam entrega SMTP,
+configuração da allowlist, comportamento do provedor nem callback real em
+Android/Web; esses caminhos exigem validação manual/remota.
 
 ### Intenção preservada apenas onde o chamador implementa
 
@@ -128,8 +146,6 @@ usuário direto para a home sem contexto.
 
 ## O que está ausente ou quebrado
 
-- Tela de definição de nova senha após o link de recuperação.
-- Reenvio de e-mail de confirmação e estado de confirmação.
 - Teste de integração de deep link Android/Web.
 - Objeto único de intenção pós-login.
 - Uso de `AuthRepository` em toda a UI.
@@ -152,18 +168,23 @@ usuário direto para a home sem contexto.
 - `share_link_service_test.dart:8-22` cobre construção, parsing e rejeição de
   rota malformada.
 - `onboarding_responsive_test.dart:8-70` cobre largura de desktop e paisagem.
-- `startup_test.dart` não cobre autenticação.
-- Não há teste de `AuthPage`, fluxo de cadastro, erro de credencial, OAuth,
-  recuperação de senha, reenvio, sessão expirada, logout ou deep link real.
+- `password_recovery_test.dart` cobre o evento de recuperação, a tela, a
+  confirmação da senha e erros conhecidos de link expirado. `startup_test.dart`
+  não cobre autenticação.
+- `auth_confirmation_test.dart` cobre reenvio, cooldown, rate limit e o estado
+  desativado do botão. Não há teste de entrega real de e-mail.
+- Não há cobertura completa de `AuthPage`, erro de credencial, OAuth, sessão
+  expirada, logout ou deep link real.
 - `home_page` não tem teste dedicado de visitante; a cobertura de navegação
   existe em `test/ux/navigation_editor_test.dart`, mas não substitui um teste de
   sessão.
 
 ## Riscos
 
-1. **Usuário preso sem recuperar a conta.** O link de senha não tem tela de
-   conclusão.
-2. **Cadastro sem saída.** E-mail de confirmação perdido não pode ser reenviado.
+1. **Entrega do callback não verificada.** O fluxo local está coberto, mas a
+   entrega e o retorno do link no app publicado ainda não foram testados.
+2. **Entrega dependente do provedor.** Reenvio e cooldown funcionam localmente,
+   mas entrega do e-mail e callback publicado ainda não foram validados.
 3. **Regressão de visitante.** Uso direto de `Supabase.instance` pode lançar em
    teste ou em modo local, quebrando a promessa de explorar sem conta.
 4. **Deep link quebrado em produção.** Parsing correto não prova entrega pelo
@@ -176,11 +197,12 @@ usuário direto para a home sem contexto.
 
 ### Lote 1 — Fechar recuperação e confirmação
 
-- Criar rota/tela de “definir nova senha” que escute o token do Supabase e
-  chame `updateUser(password:)`.
-- Adicionar “Reenviar confirmação” com cooldown e mensagem de sucesso/erro.
-- Critério de aceite: teste de widget cobre link válido, link expirado e
-  reenvio; nenhum caminho termina em tela morta.
+- **Concluído localmente (2026-12-01):** escutar `passwordRecovery`, permitir
+  definir e confirmar nova senha, apresentar recuperação para erros de link e
+  reenviar confirmação com feedback, rate limit e cooldown.
+- Critério de aceite local: testes de widget cobrem recuperação, confirmação,
+  sucesso/erros de link, reenvio e cooldown. Entrega em Android/Web e allowlist
+  permanecem validação manual/remota.
 
 ### Lote 2 — Sessão centralizada
 
@@ -211,12 +233,12 @@ usuário direto para a home sem contexto.
 | Critério | Nota | Justificativa |
 |---|---:|---|
 | Correção | 3 | Login, visitante e links principais funcionam; recuperação/confirmação incompletas. |
-| Testes | 2 | Só parsing de link e onboarding; nenhum fluxo de auth. |
+| Testes | 3 | Testes de widget cobrem recuperação de senha e reenvio; deep links e serviço real seguem sem teste de integração. |
 | Acoplamento | 3 | Repositório existe, mas a UI usa o cliente Supabase direto. |
 | Clareza | 4 | Fluxos e telas legíveis. |
 | Segurança | 3 | Redirects corretos e sem localhost; falta prova de allowlist e de deep link. |
-| Robustez | 2 | Sem reenvio, sem nova senha, erro de prefs esconde onboarding. |
-| Aderência | 2 | Falta o ciclo completo de conta exigido pelo produto. |
+| Robustez | 3 | Recuperação e reenvio têm feedback local; erro de prefs esconde onboarding e callbacks reais seguem sem verificação. |
+| Aderência | 3 | Fluxos locais de recuperação e reenvio existem; persistem lacunas de sessão e deep links. |
 | Portabilidade | 3 | Android e Web configurados; iOS ausente. |
 
 Classificação resultante: **EVOLUIR** — a autenticação principal está de pé, mas

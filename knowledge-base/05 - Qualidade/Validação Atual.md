@@ -14,23 +14,44 @@ atualizado: 2026-12-01
 
 ## Validação mais recente — 2026-12-01
 
-Os resultados Flutter abaixo foram medidos em 2026-11-30 no mesmo checkout;
-esta rodada alterou somente o pacote Python do corpus e documentação.
-
-Medida neste checkout após correções dos hashes, bootstrap PDFium e isolamento
-dos probes que dependem do corpus local:
+Resultados medidos no checkout após o commit `bb5e55b` e os lotes locais de
+fallback de avatar, apresentação da busca, recuperação de senha e reenvio de
+confirmação:
 
 - `flutter analyze`: sem issues.
-- `flutter test`: **561 aprovados, 4 pulados**. Os pulos são o benchmark do
+- `flutter test --reporter compact`: **574 testes aprovados e 4 ignorados**
+  após adicionar recuperação de senha e reenvio de confirmação; permanecem 4
+  pulos opcionais/de fixtures, conforme listado abaixo. Os pulos são o benchmark do
   corpus não provisionado, ausência dos PDFs ESA, o probe ESA opt-in e o fixture
   ITA ausente. O fluxo ITA também foi executado com PDF cujo SHA-256 confere
   com o manifesto e passou antes da remoção do arquivo temporário.
+- O fluxo local de recuperação trata `passwordRecovery`, valida a nova senha e
+  sua confirmação, chama `updateUser` e apresenta orientação para links
+  expirados/inválidos. O cadastro permite reenviar confirmação via
+  `OtpType.signup`, mostra feedback e aplica cooldown de 60 segundos; rate
+  limits também desativam temporariamente o botão. Os seis testes de
+  `test/features/auth/` passaram. Entrega de e-mail, allowlist e callback real
+  em Android/Web não foram testados.
+- `bash qa/run_static.sh`: passou após o lote de autenticação; `dart format`
+  verificou 173 arquivos sem alterações, analyzer sem issues, documentação,
+  matriz, testes de configuração e 12 testes do site passaram. O formatter
+  emitiu um aviso ao resolver `flutter_lints` no pacote local
+  `packages/paddleocr_android`, sem falhar.
+- `bash scripts/local_db_test.sh`: passou com as migrations, hardening, RLS,
+  idempotência e entrega concorrente no PostgreSQL local dedicado.
+- Teste focal de avatar e `test/ux/navigation_editor_test.dart`: passaram.
+  `ProfileAvatar` agora exibe um ícone de pessoa quando a imagem remota falha.
+- Resultados de Explorar usam `ExamListTile` compacto e mantêm navegação ao
+  tocar; `test/ux/search_filters_test.dart` passou (10 testes).
 - Passaram os testes do sintético (80 questões), VUNESP 2024 (80 questões,
   alternativas visuais e páginas fonte), ENEM 2025 (90 questões) e extração de
   alternativas visuais. Os fingerprints do parser foram revisados e atualizados;
   continuam sendo fingerprints de código, não ground truth de extração.
 - `python3 tool/test_docs_links.py`: **268 arquivos**, 1.854 links relativos e
   621 wikilinks, sem problemas. `git diff --check`: passou.
+- O teste unitário do validador de vínculos passou, mas a execução encontrou
+  **0 vínculos verificáveis** no corpus visível ao repositório; isso não comprova
+  qualidade de extração.
 - `pytest -q` no pacote `knowledge-base/Corpus/prova-social-corpus`: **55
   aprovados** em ambiente virtual temporário. A restrição `PyMuPDF>=1.24,<2`
   evitou a resolução para PyMuPDF 2.x e seu extra `onnxruntime`.
@@ -42,15 +63,18 @@ dos probes que dependem do corpus local:
   Ruff ampla ainda aponta 26 achados no pacote Python, incluindo imports e
   anotações em módulos fora do escopo desta correção.
 - O ground truth autorizado para provas reais e a versão reproduzível do
-  sub-repositório do corpus seguem pendentes. Os 23 vínculos verificados não
-  medem fidelidade da extração.
+  sub-repositório do corpus seguem pendentes. A contagem de vínculos
+  verificáveis não mede fidelidade da extração.
 - O probe ESA foi tornado opt-in e grava saída em `build/qa/esa-2024-extract.txt`.
   Não foi possível medir sua duração nem validar seu texto: o PDF não está
   disponível localmente e o endpoint oficial falhou por TLS/DNS. Não declarar
   esse caminho validado até executá-lo com fonte e hash confirmados.
-- O gate global de formatação não foi reexecutado; os arquivos Dart alterados
-  nesta rodada foram formatados. Builds em aparelho e testes OCR nativo também
-  não foram executados.
+- Ground truth autorizado e estratégia para versionar o corpus sem PDFs
+  completos seguem pendentes. `.agents/`, `skills-lock.json` e o repositório
+  aninhado `knowledge-base/Corpus/prova-social-corpus/` permanecem locais e não
+  foram enviados no commit; o diretório do corpus contém documentos integrais.
+- Builds em aparelho, teste OCR nativo e validação visual em navegador/aparelho
+  não foram executados nesta rodada.
 
 ## Baseline histórico — 2026-11-11
 

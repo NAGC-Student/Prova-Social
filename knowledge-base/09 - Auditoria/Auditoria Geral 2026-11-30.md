@@ -296,8 +296,57 @@ correções também não validam o benchmark OCR de corpus real.
 ### Escopo ainda pendente
 
 Esta rodada não fecha a auditoria inteira. Permanecem para lotes próprios a
-validação de deep links e recuperação de senha, os demais achados de importação
-e discursivas, consistência de listas e comentários, e a verificação de login
+validação real de callbacks/deep links, os demais achados de importação e
+discursivas, consistência de listas e comentários, e a verificação de login
 contextual nos fluxos de compartilhamento/resultado. As pendências de ground
 truth autorizado e de versionamento reproduzível do corpus, descritas acima,
 continuam sem solução; as melhorias de UI não alteram essa avaliação.
+
+## Complemento QA/UX — 2026-12-01
+
+- Corrigida a ausência de fallback quando a foto de perfil remota falha.
+  `ProfileAvatar` mantém o ícone de pessoa para visitante/sem foto e retorna a
+  ele após erro de carregamento; é usado no cabeçalho e no perfil.
+- Resultados da busca agora usam `ExamListTile` compacto em vez de uma versão
+  paralela de `ListTile`, preservando abertura da prova e reduzindo duplicação
+  de apresentação. Outras linhas de estados locais/downloads ainda têm ações
+  próprias e não foram convertidas.
+- Sete testes Dart preexistentes foram formatados para desbloquear o gate
+  global, sem alteração intencional de comportamento.
+- Verificações após as alterações: `bash qa/run_static.sh` passou; `flutter
+  test` passou com 568 testes e 4 pulos; `flutter analyze` sem issues; testes
+  focados de avatar, navegação e busca passaram. `git diff --check` e links da
+  documentação também passaram.
+- O diretório de corpus segue fora do controle de versão por conter PDFs
+  completos; o validador executável achou zero vínculos verificáveis no corpus
+  disponível ao repositório. Ground truth autorizado e estratégia de
+  versionamento continuam bloqueios reais, não tratados por fixtures sintéticas.
+- As alterações desta continuação foram registradas em commits locais; nenhum
+  push foi feito.
+
+## Complemento Autenticação — 2026-12-01
+
+- Fechado localmente o fluxo de recuperação de senha: `AuthGate` observa
+  `passwordRecovery`, `PasswordRecoveryPage` valida e confirma a nova senha e
+  `AuthRepository` chama `updateUser`. Códigos conhecidos de link expirado ou
+  inválido levam a uma tela com orientação para voltar à entrada.
+- Quatro testes cobrem a abertura da tela pelo evento, callback expirado,
+  confirmação da senha e sessão de recuperação expirada. `flutter analyze` e
+  a suíte Flutter completa passaram.
+- `bash qa/run_static.sh` passou nesta rodada. A validação atual do corpus
+  encontrou zero vínculos verificáveis; isso não é métrica de qualidade da
+  extração nem substitui ground truth autorizado. Os números na tabela acima
+  permanecem o retrato histórico de 2026-11-30.
+- A verificação global de `dart format` percorreu 172 arquivos sem alterações;
+  o comando emitiu um aviso de resolução de `flutter_lints` ao ler o pacote
+  `packages/paddleocr_android`, sem falhar.
+- O redirect e o manifesto existentes não foram alterados. A entrega de e-mail,
+  allowlist remota e abertura do callback com app fechado/aberto em Android ou
+  navegador continuam não verificáveis neste ambiente.
+- O reenvio de confirmação foi implementado via `OtpType.signup`, com feedback,
+  cooldown local e tratamento de rate limit. Dois testes novos cobrem sucesso,
+  cooldown e bloqueio após rate limit; `flutter test --reporter compact` passou
+  com 574 testes e 4 ignorados. `flutter analyze` e `bash qa/run_static.sh`
+  também passaram; `dart format` verificou 173 arquivos sem alterações.
+- Entrega real de e-mail, allowlist e callback publicado permanecem sem
+  validação. Os commits são locais; não houve push, tag ou publicação.
