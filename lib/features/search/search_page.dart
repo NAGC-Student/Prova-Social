@@ -7,11 +7,10 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/backend/exam_repository.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/brand.dart';
+import '../../core/widgets/exam_list_tile.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/emerald_backdrop.dart';
 import '../../core/widgets/skeleton.dart';
-import '../../core/widgets/source_badge.dart';
 import '../../domain/models/exam.dart';
 import 'exam_source_directory.dart';
 
@@ -766,9 +765,7 @@ class _SearchPageState extends State<SearchPage> {
                   : ListView.separated(
                       key: PageStorageKey<int>(_revision),
                       itemCount: _filteredResults.length + 1,
-                      separatorBuilder: (_, index) => index == 0
-                          ? const SizedBox(height: 8)
-                          : const Divider(height: 1),
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
                       itemBuilder: (_, index) {
                         if (index == 0) {
                           return Padding(
@@ -800,45 +797,9 @@ class _SearchPageState extends State<SearchPage> {
                         }
 
                         final exam = _filteredResults[index - 1];
-                        final year = exam.year == null ? '' : ' · ${exam.year}';
-                        final identity = [exam.board, exam.institution]
-                            .whereType<String>()
-                            .where((value) => value.trim().isNotEmpty)
-                            .join(' · ');
-                        return ListTile(
-                          leading: const BrandIcon(size: 24),
-                          title: Text(
-                            exam.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 4,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  SourceBadge(
-                                    sourceType: exam.sourceType,
-                                    compact: true,
-                                  ),
-                                  Text('${exam.category}$year'),
-                                  if (exam.instance case final instance?)
-                                    Text(instance),
-                                ],
-                              ),
-                              Text(
-                                '${identity.isEmpty ? '' : '$identity · '}${exam.author} · '
-                                '${exam.questions.length} questões'
-                                '${exam.uploaderName == null ? '' : ' · por ${exam.uploaderName}'}',
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
-                          ),
-                          trailing: const Icon(Icons.chevron_right),
+                        return ExamListTile(
+                          exam: exam,
+                          compact: true,
                           onTap: () => widget.onOpen(exam),
                         );
                       },

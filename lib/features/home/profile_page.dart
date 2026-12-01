@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/widgets/brand.dart';
+import '../../core/widgets/profile_avatar.dart';
 import 'home_common.dart';
 
 class ProfilePage extends StatelessWidget {
@@ -29,19 +30,12 @@ class ProfilePage extends StatelessWidget {
         children: [
           Row(
             children: [
-              CircleAvatar(
+              ProfileAvatar(
                 radius: 40,
                 backgroundColor: Theme.of(context).colorScheme.primary
                     .withValues(alpha: .16),
-                backgroundImage: avatarUrl != null && avatarUrl.isNotEmpty
+                image: avatarUrl != null && avatarUrl.isNotEmpty
                     ? NetworkImage(avatarUrl)
-                    : null,
-                child: avatarUrl == null || avatarUrl.isEmpty
-                    ? Icon(
-                        Icons.person_outline_rounded,
-                        size: 40,
-                        color: Theme.of(context).colorScheme.primary,
-                      )
                     : null,
               ),
               const SizedBox(width: 16),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/profile_avatar.dart';
 import '../../core/widgets/brand.dart';
 import '../auth/auth_page.dart';
 
@@ -94,19 +95,12 @@ class HeaderActions extends StatelessWidget {
               const PopupMenuItem(value: 'about', child: Text('Ajuda / sobre')),
               PopupMenuItem(value: 'logout', child: Text('Sair da conta')),
             ],
-            child: CircleAvatar(
+            child: ProfileAvatar(
               radius: 18,
-              backgroundImage: avatarUrl != null && avatarUrl.isNotEmpty
+              image: avatarUrl != null && avatarUrl.isNotEmpty
                   ? NetworkImage(avatarUrl)
                   : null,
               backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-              child: avatarUrl == null || avatarUrl.isEmpty
-                  ? Icon(
-                      Icons.person_outline_rounded,
-                      size: 18,
-                      color: Theme.of(context).colorScheme.primary,
-                    )
-                  : null,
             ),
           )
         else

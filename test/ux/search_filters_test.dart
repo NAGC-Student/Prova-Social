@@ -205,7 +205,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.ensureVisible(firstResult);
     final firstResultTile = find
-        .ancestor(of: firstResult, matching: find.byType(ListTile))
+        .ancestor(of: firstResult, matching: find.byType(ExamListTile))
         .first;
     final visibleResultTile = tester
         .getRect(firstResultTile)
