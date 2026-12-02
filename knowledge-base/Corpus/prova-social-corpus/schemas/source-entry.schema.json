@@ -1,0 +1,147 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "banca": {
+      "title": "Banca",
+      "type": "string"
+    },
+    "category": {
+      "enum": [
+        "official",
+        "aggregator",
+        "github",
+        "huggingface",
+        "academic"
+      ],
+      "title": "Category",
+      "type": "string"
+    },
+    "base_url": {
+      "title": "Base Url",
+      "type": "string"
+    },
+    "collection": {
+      "enum": [
+        "automated",
+        "curated_manifest",
+        "manual_only",
+        "not_permitted"
+      ],
+      "title": "Collection",
+      "type": "string"
+    },
+    "collector": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Collector"
+    },
+    "robots_url": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Robots Url"
+    },
+    "robots_decision": {
+      "default": "unavailable",
+      "enum": [
+        "allow",
+        "disallow",
+        "unavailable",
+        "error"
+      ],
+      "title": "Robots Decision",
+      "type": "string"
+    },
+    "robots_notes": {
+      "default": "",
+      "title": "Robots Notes",
+      "type": "string"
+    },
+    "pdf_access": {
+      "default": "unknown",
+      "enum": [
+        "open",
+        "restricted",
+        "unknown"
+      ],
+      "title": "Pdf Access",
+      "type": "string"
+    },
+    "terms_url": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Terms Url"
+    },
+    "license_notes": {
+      "default": "",
+      "title": "License Notes",
+      "type": "string"
+    },
+    "redistribution": {
+      "default": "unknown",
+      "enum": [
+        "allowed",
+        "not_allowed",
+        "unknown"
+      ],
+      "title": "Redistribution",
+      "type": "string"
+    },
+    "verified_at": {
+      "title": "Verified At",
+      "type": "string"
+    },
+    "evidence": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Evidence",
+      "type": "array"
+    },
+    "notes": {
+      "default": "",
+      "title": "Notes",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "banca",
+    "category",
+    "base_url",
+    "collection",
+    "verified_at"
+  ],
+  "title": "SourceEntry",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

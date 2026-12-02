@@ -1,0 +1,271 @@
+{
+  "$defs": {
+    "ManifestRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "document_id": {
+          "title": "Document Id",
+          "type": "string"
+        },
+        "source_id": {
+          "title": "Source Id",
+          "type": "string"
+        },
+        "banca": {
+          "title": "Banca",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size_bytes": {
+          "title": "Size Bytes",
+          "type": "integer"
+        },
+        "content_type": {
+          "title": "Content Type",
+          "type": "string"
+        },
+        "fetched_at": {
+          "format": "date-time",
+          "title": "Fetched At",
+          "type": "string"
+        },
+        "local_path": {
+          "title": "Local Path",
+          "type": "string"
+        },
+        "document_type": {
+          "default": "unknown",
+          "enum": [
+            "prova",
+            "gabarito",
+            "unknown"
+          ],
+          "title": "Document Type",
+          "type": "string"
+        },
+        "year": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Year"
+        },
+        "concurso": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Concurso"
+        },
+        "cargo": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cargo"
+        },
+        "group_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Group Id"
+        },
+        "external_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "External Id"
+        },
+        "landing_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Landing Url"
+        },
+        "license_status": {
+          "default": "public_download",
+          "enum": [
+            "public_download",
+            "permission_required",
+            "unknown",
+            "prohibited",
+            "synthetic"
+          ],
+          "title": "License Status",
+          "type": "string"
+        },
+        "license_note": {
+          "default": "",
+          "title": "License Note",
+          "type": "string"
+        },
+        "redistribution": {
+          "default": "unknown",
+          "enum": [
+            "allowed",
+            "not_allowed",
+            "unknown"
+          ],
+          "title": "Redistribution",
+          "type": "string"
+        },
+        "status": {
+          "default": "downloaded",
+          "enum": [
+            "downloaded",
+            "duplicate",
+            "error"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "container": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container"
+        },
+        "duplicate_of": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duplicate Of"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        }
+      },
+      "required": [
+        "document_id",
+        "source_id",
+        "banca",
+        "title",
+        "url",
+        "sha256",
+        "size_bytes",
+        "content_type",
+        "fetched_at",
+        "local_path"
+      ],
+      "title": "ManifestRecord",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "source_id": {
+      "title": "Source Id",
+      "type": "string"
+    },
+    "discovered": {
+      "default": 0,
+      "title": "Discovered",
+      "type": "integer"
+    },
+    "downloaded": {
+      "default": 0,
+      "title": "Downloaded",
+      "type": "integer"
+    },
+    "duplicates": {
+      "default": 0,
+      "title": "Duplicates",
+      "type": "integer"
+    },
+    "errors": {
+      "default": 0,
+      "title": "Errors",
+      "type": "integer"
+    },
+    "started_at": {
+      "format": "date-time",
+      "title": "Started At",
+      "type": "string"
+    },
+    "finished_at": {
+      "format": "date-time",
+      "title": "Finished At",
+      "type": "string"
+    },
+    "records": {
+      "items": {
+        "$ref": "#/$defs/ManifestRecord"
+      },
+      "title": "Records",
+      "type": "array"
+    }
+  },
+  "required": [
+    "source_id",
+    "started_at",
+    "finished_at"
+  ],
+  "title": "CollectionSummary",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

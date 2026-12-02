@@ -1,0 +1,96 @@
+{
+  "schema_version": "1.0.0",
+  "document_id": "gt_synthetic_key",
+  "metadata": {
+    "title": "Gabarito sintético — Prova Social Corpus",
+    "banca": "Synthetic",
+    "year": 2026,
+    "concurso": "Fixture de validação",
+    "cargo": null,
+    "exam_type": "synthetic",
+    "document_type": "gabarito",
+    "external_id": "synthetic-key",
+    "group_id": "synthetic:2026:fase1",
+    "notes": [
+      "fixture autoautoral"
+    ]
+  },
+  "provenance": {
+    "source_id": "synthetic",
+    "source_name": "Synthetic fixture (self-authored)",
+    "banca": "Synthetic",
+    "origin_url": "fixture://synthetic/gabarito.pdf",
+    "landing_url": null,
+    "fetched_at": "2026-01-15T12:00:00Z",
+    "sha256": "1d89d87cf44e38194dde7a9327bd1026cc11a16125e7bc01e530793b6d6c0729",
+    "size_bytes": 3779,
+    "license_status": "synthetic",
+    "license_note": "Fixture autoautoral, dedicado ao domínio público (CC0).",
+    "redistribution": "allowed",
+    "collected_by": "prova-social-corpus"
+  },
+  "pages": [],
+  "questions": [],
+  "answer_keys": [
+    {
+      "document_id": "gt_synthetic_key",
+      "source_url": "fixture://synthetic/gabarito.pdf",
+      "method": "manual_review",
+      "confidence": 1.0,
+      "entries": [
+        {
+          "question_number": 1,
+          "answer": "B",
+          "variant": "UNICO",
+          "annulled": false,
+          "page": 1,
+          "bbox": null
+        },
+        {
+          "question_number": 2,
+          "answer": "C",
+          "variant": "UNICO",
+          "annulled": false,
+          "page": 1,
+          "bbox": null
+        },
+        {
+          "question_number": 3,
+          "answer": "A",
+          "variant": "UNICO",
+          "annulled": false,
+          "page": 1,
+          "bbox": null
+        },
+        {
+          "question_number": 4,
+          "answer": "D",
+          "variant": "UNICO",
+          "annulled": false,
+          "page": 1,
+          "bbox": null
+        }
+      ],
+      "warnings": []
+    }
+  ],
+  "extraction": {
+    "extractor": "manual_review",
+    "extractor_version": "0.1.0",
+    "started_at": "2026-01-15T12:00:00Z",
+    "finished_at": "2026-01-15T12:00:00Z",
+    "page_count": 1,
+    "question_count": 0,
+    "answer_key_count": 4,
+    "warnings": []
+  },
+  "review": {
+    "status": "synthetic",
+    "reviewer": "prova-social-corpus",
+    "reviewed_at": "2026-01-15T12:00:00Z",
+    "notes": [
+      "fixture autoautoral"
+    ],
+    "source_extraction": null
+  }
+}

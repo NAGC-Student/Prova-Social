@@ -1,0 +1,37 @@
+# Corpus data is intentionally not redistributed in this repository.
+datasets/raw/*
+datasets/normalized/*
+datasets/ground-truth/reviewed/*
+datasets/ground-truth/draft/*
+!datasets/raw/.gitkeep
+!datasets/normalized/.gitkeep
+!datasets/normalized/auto/.gitkeep
+!datasets/ground-truth/reviewed/.gitkeep
+!datasets/ground-truth/draft/.gitkeep
+!datasets/ground-truth/synthetic/**
+datasets/manifests/*
+!datasets/manifests/.gitkeep
+reports/*
+!reports/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local configuration
+.env
+.env.local
+
+# OS/editor
+.DS_Store
+.idea/
+.vscode/

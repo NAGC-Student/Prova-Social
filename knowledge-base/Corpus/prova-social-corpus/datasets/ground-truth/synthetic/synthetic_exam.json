@@ -1,0 +1,398 @@
+{
+  "schema_version": "1.0.0",
+  "document_id": "gt_synthetic_exam",
+  "metadata": {
+    "title": "Exame sintético — Prova Social Corpus",
+    "banca": "Synthetic",
+    "year": 2026,
+    "concurso": "Fixture de validação",
+    "cargo": null,
+    "exam_type": "synthetic",
+    "document_type": "prova",
+    "external_id": "synthetic-exam",
+    "group_id": "synthetic:2026:fase1",
+    "notes": [
+      "fixture autoautoral; não é uma prova real"
+    ]
+  },
+  "provenance": {
+    "source_id": "synthetic",
+    "source_name": "Synthetic fixture (self-authored)",
+    "banca": "Synthetic",
+    "origin_url": "fixture://synthetic/prova.pdf",
+    "landing_url": null,
+    "fetched_at": "2026-01-15T12:00:00Z",
+    "sha256": "db5e1e41f2ed2586066240fc302cb45fd1dc070e21fce6b80cc8319776191d4f",
+    "size_bytes": 12247,
+    "license_status": "synthetic",
+    "license_note": "Fixture autoautoral, dedicado ao domínio público (CC0).",
+    "redistribution": "allowed",
+    "collected_by": "prova-social-corpus"
+  },
+  "pages": [
+    {
+      "number": 1,
+      "width": 595.0,
+      "height": 842.0,
+      "rotation": 0,
+      "text": "",
+      "blocks": [
+        {
+          "id": "gt-img-1",
+          "page": 1,
+          "reading_order": 0,
+          "kind": "image",
+          "bbox": {
+            "x0": 60.0,
+            "y0": 240.0,
+            "x1": 200.0,
+            "y1": 320.0
+          },
+          "text": null,
+          "lines": [],
+          "image": {
+            "xref": null,
+            "width": null,
+            "height": null,
+            "sha256": null,
+            "media_type": "image/png",
+            "stored_path": null
+          },
+          "table": null,
+          "formula_latex": null,
+          "math_font_detected": false
+        },
+        {
+          "id": "gt-table-2",
+          "page": 1,
+          "reading_order": 1,
+          "kind": "table",
+          "bbox": {
+            "x0": 60.0,
+            "y0": 420.0,
+            "x1": 300.0,
+            "y1": 504.0
+          },
+          "text": "| Ano | Nota |\n| --- | --- |\n| 2024 | 8 |\n| 2025 | 9 |",
+          "lines": [],
+          "image": null,
+          "table": {
+            "rows": 3,
+            "cols": 2,
+            "cells": [
+              [
+                "Ano",
+                "Nota"
+              ],
+              [
+                "2024",
+                "8"
+              ],
+              [
+                "2025",
+                "9"
+              ]
+            ],
+            "markdown": "| Ano | Nota |\n| --- | --- |\n| 2024 | 8 |\n| 2025 | 9 |"
+          },
+          "formula_latex": null,
+          "math_font_detected": false
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "width": 595.0,
+      "height": 842.0,
+      "rotation": 0,
+      "text": "",
+      "blocks": [
+        {
+          "id": "gt-img-3",
+          "page": 2,
+          "reading_order": 0,
+          "kind": "image",
+          "bbox": {
+            "x0": 60.0,
+            "y0": 290.0,
+            "x1": 200.0,
+            "y1": 370.0
+          },
+          "text": null,
+          "lines": [],
+          "image": {
+            "xref": null,
+            "width": null,
+            "height": null,
+            "sha256": null,
+            "media_type": "image/png",
+            "stored_path": null
+          },
+          "table": null,
+          "formula_latex": null,
+          "math_font_detected": false
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "width": 595.0,
+      "height": 842.0,
+      "rotation": 0,
+      "text": "",
+      "blocks": []
+    }
+  ],
+  "questions": [
+    {
+      "number": 1,
+      "label": "QUESTÃO 1",
+      "statement": {
+        "text": "Considere a figura ao lado. Qual é a cor predominante no retângulo superior?",
+        "block_ids": [],
+        "page_start": 1,
+        "page_end": 1,
+        "bbox": {
+          "x0": 50.0,
+          "y0": 78.0,
+          "x1": 520.0,
+          "y1": 112.0
+        }
+      },
+      "alternatives": [
+        {
+          "label": "A",
+          "text": "Azul e amarelo",
+          "page": 1,
+          "bbox": null,
+          "block_ids": []
+        },
+        {
+          "label": "B",
+          "text": "Verde e branco",
+          "page": 1,
+          "bbox": null,
+          "block_ids": []
+        },
+        {
+          "label": "C",
+          "text": "Vermelho e preto",
+          "page": 1,
+          "bbox": null,
+          "block_ids": []
+        },
+        {
+          "label": "D",
+          "text": "Laranja e cinza",
+          "page": 1,
+          "bbox": null,
+          "block_ids": []
+        }
+      ],
+      "asset_block_ids": [
+        "gt-img-1"
+      ],
+      "spans_pages": false,
+      "confidence": 1.0,
+      "extraction_method": "manual_review",
+      "warnings": []
+    },
+    {
+      "number": 2,
+      "label": "QUESTÃO 2",
+      "statement": {
+        "text": "Considere a tabela e a equação x² + 3x - 5 = 0. Assinale a alternativa correta.",
+        "block_ids": [],
+        "page_start": 1,
+        "page_end": 1,
+        "bbox": {
+          "x0": 50.0,
+          "y0": 338.0,
+          "x1": 540.0,
+          "y1": 372.0
+        }
+      },
+      "alternatives": [
+        {
+          "label": "A",
+          "text": "A soma das raízes é -3.",
+          "page": 2,
+          "bbox": null,
+          "block_ids": []
+        },
+        {
+          "label": "B",
+          "text": "O produto das raízes é -5.",
+          "page": 2,
+          "bbox": null,
+          "block_ids": []
+        },
+        {
+          "label": "C",
+          "text": "A equação não tem raízes reais.",
+          "page": 2,
+          "bbox": null,
+          "block_ids": []
+        },
+        {
+          "label": "D",
+          "text": "O discriminante é 29.",
+          "page": 2,
+          "bbox": null,
+          "block_ids": []
+        },
+        {
+          "label": "E",
+          "text": "A soma das raízes é 5.",
+          "page": 2,
+          "bbox": null,
+          "block_ids": []
+        }
+      ],
+      "asset_block_ids": [
+        "gt-table-2"
+      ],
+      "spans_pages": true,
+      "confidence": 1.0,
+      "extraction_method": "manual_review",
+      "warnings": []
+    },
+    {
+      "number": 3,
+      "label": "QUESTÃO 3",
+      "statement": {
+        "text": "Observe a imagem e assinale a afirmativa correta.",
+        "block_ids": [],
+        "page_start": 2,
+        "page_end": 2,
+        "bbox": {
+          "x0": 50.0,
+          "y0": 218.0,
+          "x1": 540.0,
+          "y1": 238.0
+        }
+      },
+      "alternatives": [
+        {
+          "label": "A",
+          "text": "A imagem representa um gráfico de barras.",
+          "page": 2,
+          "bbox": null,
+          "block_ids": []
+        },
+        {
+          "label": "B",
+          "text": "A imagem representa um mapa.",
+          "page": 2,
+          "bbox": null,
+          "block_ids": []
+        },
+        {
+          "label": "C",
+          "text": "A imagem representa uma tabela.",
+          "page": 2,
+          "bbox": null,
+          "block_ids": []
+        },
+        {
+          "label": "D",
+          "text": "A imagem não contém informação visual.",
+          "page": 2,
+          "bbox": null,
+          "block_ids": []
+        }
+      ],
+      "asset_block_ids": [
+        "gt-img-3"
+      ],
+      "spans_pages": false,
+      "confidence": 1.0,
+      "extraction_method": "manual_review",
+      "warnings": []
+    },
+    {
+      "number": 4,
+      "label": "QUESTÃO 4",
+      "statement": {
+        "text": "Explique, em poucas linhas, a diferença entre média e mediana. Use exemplos se necessário.",
+        "block_ids": [],
+        "page_start": 3,
+        "page_end": 3,
+        "bbox": {
+          "x0": 50.0,
+          "y0": 88.0,
+          "x1": 540.0,
+          "y1": 122.0
+        }
+      },
+      "alternatives": [],
+      "asset_block_ids": [],
+      "spans_pages": false,
+      "confidence": 1.0,
+      "extraction_method": "manual_review",
+      "warnings": []
+    }
+  ],
+  "answer_keys": [
+    {
+      "document_id": "gt_synthetic_key",
+      "source_url": "fixture://synthetic/gabarito.pdf",
+      "method": "manual_review",
+      "confidence": 1.0,
+      "entries": [
+        {
+          "question_number": 1,
+          "answer": "B",
+          "variant": "UNICO",
+          "annulled": false,
+          "page": 1,
+          "bbox": null
+        },
+        {
+          "question_number": 2,
+          "answer": "C",
+          "variant": "UNICO",
+          "annulled": false,
+          "page": 1,
+          "bbox": null
+        },
+        {
+          "question_number": 3,
+          "answer": "A",
+          "variant": "UNICO",
+          "annulled": false,
+          "page": 1,
+          "bbox": null
+        },
+        {
+          "question_number": 4,
+          "answer": "D",
+          "variant": "UNICO",
+          "annulled": false,
+          "page": 1,
+          "bbox": null
+        }
+      ],
+      "warnings": []
+    }
+  ],
+  "extraction": {
+    "extractor": "manual_review",
+    "extractor_version": "0.1.0",
+    "started_at": "2026-01-15T12:00:00Z",
+    "finished_at": "2026-01-15T12:00:00Z",
+    "page_count": 3,
+    "question_count": 4,
+    "answer_key_count": 4,
+    "warnings": []
+  },
+  "review": {
+    "status": "synthetic",
+    "reviewer": "prova-social-corpus",
+    "reviewed_at": "2026-01-15T12:00:00Z",
+    "notes": [
+      "fixture autoautoral; não é uma prova real"
+    ],
+    "source_extraction": null
+  }
+}
