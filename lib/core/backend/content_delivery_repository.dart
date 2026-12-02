@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
@@ -13,6 +14,7 @@ class ContentDeliveryRepository {
   static const bucket = 'exam-content';
   static const _maxCacheBytes = 16 * 1024 * 1024;
   static const _maxPackageBytes = 25 * 1024 * 1024;
+  static const _maxTursoPackageBytes = 4 * 1024 * 1024;
   static const _maxUncompressedBytes = 16 * 1024 * 1024;
   final SupabaseClient _client;
   final LinkedHashMap<String, Uint8List> _memoryCache = LinkedHashMap();
@@ -21,55 +23,54 @@ class ContentDeliveryRepository {
 
   Future<Map<String, dynamic>> uploadExamPackage({
     required String examId,
+    String? examVersionId,
     required String fileName,
     required ContentPackage package,
   }) async {
-    final session = _client.auth.currentSession;
-    if (session == null) throw const AuthException('Faça login para publicar.');
+    if (_client.auth.currentSession == null) {
+      throw const AuthException('Faça login para publicar.');
+    }
     if (package.bytes.isEmpty ||
-        package.bytes.length > _maxPackageBytes ||
+        package.bytes.length > _maxTursoPackageBytes ||
         package.uncompressedBytes < 1 ||
         package.uncompressedBytes > _maxUncompressedBytes) {
       throw const FormatException(
         'Pacote de prova excede os limites permitidos.',
       );
     }
-    final objectKey =
-        '${session.user.id}/exams/$examId/content/${package.sha256}.json.gz';
-
-    await _client.storage
-        .from(bucket)
-        .uploadBinary(
-          objectKey,
-          package.bytes,
-          fileOptions: const FileOptions(
-            contentType: 'application/gzip',
-            upsert: false,
-          ),
-        );
-
-    try {
-      return await _client
-          .from('content_files')
-          .insert({
-            'owner_id': session.user.id,
-            'exam_id': examId,
-            'provider': 'supabase_storage',
-            'object_key': objectKey,
-            'original_name': fileName,
-            'mime_type': 'application/json',
-            'content_encoding': 'gzip',
-            'sha256': package.sha256,
-            'uncompressed_bytes': package.uncompressedBytes,
-            'compressed_bytes': package.bytes.length,
-            'status': 'ready',
-          })
-          .select()
-          .single();
-    } catch (_) {
-      await _client.storage.from(bucket).remove([objectKey]);
-      rethrow;
+    if (examVersionId == null || examVersionId.isEmpty) {
+      throw const FormatException(
+        'Pacotes Turso precisam estar vinculados a uma versão da prova.',
+      );
     }
+
+    final response = await _client.functions.invoke(
+      'turso-packages',
+      body: {
+        'action': 'upload',
+        'examId': examId,
+        'examVersionId': examVersionId,
+        'originalName': fileName,
+        'sha256': package.sha256,
+        'uncompressedBytes': package.uncompressedBytes,
+        'packageBase64': base64Encode(package.bytes),
+      },
+    );
+    if (response.data is! Map) {
+      throw const FormatException(
+        'O serviço de pacotes retornou metadados inválidos.',
+      );
+    }
+    final data = Map<String, dynamic>.from(response.data as Map);
+    if (data['provider'] != 'turso' ||
+        data['sha256'] != package.sha256 ||
+        data['exam_id'] != examId ||
+        data['exam_version_id'] != examVersionId) {
+      throw const FormatException(
+        'O serviço de pacotes retornou metadados diferentes do envio.',
+      );
+    }
+    return data;
   }
 
   Future<Uint8List> downloadPackage(String fileId) async {
@@ -92,21 +93,32 @@ class ContentDeliveryRepository {
   }
 
   Future<List<Map<String, dynamic>>> readyPackagesForExam(
-    String examId,
-  ) async => List<Map<String, dynamic>>.from(
-    await _client
+    String examId, {
+    String? examVersionId,
+  }) async {
+    var request = _client
         .from('content_files')
-        .select('id,original_name,created_at')
+        .select('id,original_name,created_at,provider,exam_version_id')
         .eq('exam_id', examId)
-        .eq('status', 'ready')
-        .order('created_at', ascending: false)
-        .timeout(const Duration(seconds: 15)),
-  );
+        .eq('status', 'ready');
+    if (examVersionId != null && examVersionId.isNotEmpty) {
+      request = request.or(
+        'exam_version_id.eq.$examVersionId,exam_version_id.is.null',
+      );
+    }
+    return List<Map<String, dynamic>>.from(
+      await request
+          .order('created_at', ascending: false)
+          .timeout(const Duration(seconds: 15)),
+    );
+  }
 
   Future<Uint8List> _downloadAndCache(String fileId) async {
     final metadata = await _client
         .from('content_files')
-        .select('object_key,sha256,compressed_bytes,uncompressed_bytes')
+        .select(
+          'provider,object_key,sha256,compressed_bytes,uncompressed_bytes',
+        )
         .eq('id', fileId)
         .eq('status', 'ready')
         .single();
@@ -121,9 +133,27 @@ class ContentDeliveryRepository {
         expectedUncompressed > _maxUncompressedBytes) {
       throw const FormatException('Pacote de prova excede o limite permitido.');
     }
-    final bytes = await _client.storage
-        .from(bucket)
-        .download(metadata['object_key'] as String);
+    final Uint8List bytes;
+    final provider = metadata['provider'] ?? 'supabase_storage';
+    if (provider == 'turso') {
+      final response = await _client.functions.invoke(
+        'turso-packages',
+        body: {'action': 'download', 'fileId': fileId},
+        headers: const {'accept': 'application/octet-stream'},
+      );
+      if (response.data is! Uint8List) {
+        throw const FormatException(
+          'O serviço de pacotes retornou conteúdo inválido.',
+        );
+      }
+      bytes = response.data as Uint8List;
+    } else if (provider == 'supabase_storage') {
+      bytes = await _client.storage
+          .from(bucket)
+          .download(metadata['object_key'] as String);
+    } else {
+      throw const FormatException('Provedor do pacote não reconhecido.');
+    }
     if (bytes.length != expectedSize ||
         sha256.convert(bytes).toString() != metadata['sha256']) {
       throw const FormatException(

@@ -1314,6 +1314,14 @@ class _QuestionContent extends StatelessWidget {
         const SizedBox(height: AppSpacing.md),
         QuestionMediaGallery(media: question.media),
       ],
+      if (question.isDiscursive) ...[
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          'Questão discursiva. A resposta textual não pode ser registrada nesta versão.',
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+      ],
       const SizedBox(height: AppSpacing.xl),
       ...List.generate(question.options.length, (index) {
         final active = selected == index;

@@ -190,16 +190,29 @@ class ExamPublicationService {
       if (questionRows.length != questions.length) {
         throw const FormatException('Não foi possível indexar as questões.');
       }
+      final versionRow = await _client
+          .from('exams')
+          .select('current_version_id')
+          .eq('id', examId)
+          .single()
+          .timeout(const Duration(seconds: 15));
+      final examVersionId = versionRow['current_version_id'] as String?;
+      if (examVersionId == null || examVersionId.isEmpty) {
+        throw const FormatException(
+          'A publicação não retornou uma versão de conteúdo.',
+        );
+      }
       final packageQuestions = [
         for (var index = 0; index < questions.length; index++)
           {
             'id': questionRows[index]['id'],
             'position': index + 1,
             ...questionPayload[index],
-          }..remove('correct_index'),
+          },
       ];
       await DigitalExamService(client: _client).upload(
         examId: examId,
+        examVersionId: examVersionId,
         manifest: {
           'title': title.trim(),
           'category': category.trim(),
@@ -216,7 +229,7 @@ class ExamPublicationService {
         media: media,
       );
     } catch (error) {
-      debugPrint('[PUBLICATION_PACKAGE] falhou: ${error.runtimeType}');
+      throw PublishedExamPackageException(examId, error);
     }
     return examId;
   }
@@ -249,4 +262,15 @@ class ExamPublicationService {
 class PublishedMediaAttachmentException implements Exception {
   const PublishedMediaAttachmentException(this.examId);
   final String examId;
+}
+
+/// Indicates that the proof is already public but its compact package failed.
+class PublishedExamPackageException implements Exception {
+  const PublishedExamPackageException(this.examId, this.cause);
+
+  final String examId;
+  final Object cause;
+
+  @override
+  String toString() => 'PublishedExamPackageException(${cause.runtimeType})';
 }

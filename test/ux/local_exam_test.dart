@@ -1,12 +1,16 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:prova_social/core/backend/local_exam_store.dart';
 import 'package:prova_social/core/backend/local_exam_payload_store.dart';
+import 'package:prova_social/core/backend/local_payload_store.dart';
 import 'package:prova_social/core/import/imported_document.dart';
 import 'package:prova_social/core/import/question_parser.dart';
+import 'package:prova_social/domain/models/exam.dart';
 
 LocalExam draft(
   String title, {
@@ -40,6 +44,8 @@ class MemoryPayloadStore implements ExamPayloadStorage {
   String? current;
   String? backup;
   bool failWrites = false;
+  Completer<void>? writeGate;
+  Completer<void>? writeStarted;
 
   @override
   bool get fileBacked => true;
@@ -53,6 +59,12 @@ class MemoryPayloadStore implements ExamPayloadStorage {
       write(payload, backupPayload: '[]');
   @override
   Future<bool> write(String payload, {String? backupPayload}) async {
+    final gate = writeGate;
+    if (gate != null) {
+      writeGate = null;
+      writeStarted?.complete();
+      await gate.future;
+    }
     if (failWrites) throw StateError('Falha simulada de persistência');
     backup = backupPayload ?? current;
     current = payload;
@@ -78,6 +90,24 @@ void main() {
     expect(first.attemptExamId, second.attemptExamId);
     second.questions.single.options[0] = 'Outra alternativa';
     expect(first.attemptExamId, isNot(second.attemptExamId));
+  });
+  test('offline image accounting rejects malformed Base64', () {
+    final exam = LocalExam(
+      id: 'invalid-image',
+      title: 'Prova',
+      category: 'Matéria',
+      source: 'Origem',
+      durationMinutes: 30,
+      questions: [
+        ImportedQuestion(
+          statement: 'Questão',
+          options: ['A'],
+          optionImageBase64: {0: 'invalid-base64'},
+        ),
+      ],
+    );
+
+    expect(() => exam.offlineImageBytes, throwsFormatException);
   });
   test(
     'private exam persists, restores answers and publication intent',
@@ -114,6 +144,99 @@ void main() {
       expect(restored.toJson().containsKey('is_public'), isFalse);
     },
   );
+  test(
+    'discursive metadata persists and reaches the local exam model',
+    () async {
+      final importedQuestion = ImportedQuestion(
+        statement: 'Explique o princípio da publicidade.',
+        options: const [],
+        format: QuestionFormat.openEnded,
+        expectedAnswer: 'A atuação administrativa deve ser transparente.',
+        rubric: 'Menciona transparência e acesso à informação.',
+        explanation: 'A publicidade permite controle social.',
+        topic: 'Direito Administrativo',
+        canonicalUrl: 'https://example.org/questions/publicidade',
+        source: 'Prova oficial',
+        version: 3,
+        contentHash: 'question-hash',
+      );
+      final localExam = LocalExam(
+        id: 'discursive-local',
+        title: 'Questão discursiva',
+        category: 'Direito',
+        source: 'Fonte oficial',
+        durationMinutes: 30,
+        questions: [importedQuestion],
+      );
+
+      await LocalExamStore().save(localExam);
+      final restored = (await LocalExamStore().load()).single;
+      final question = restored.exam.questions.single;
+
+      expect(question.type, QuestionType.discursive);
+      expect(question.expectedAnswer, importedQuestion.expectedAnswer);
+      expect(question.rubric, importedQuestion.rubric);
+      expect(question.explanation, importedQuestion.explanation);
+      expect(question.topic, importedQuestion.topic);
+      expect(question.canonicalUrl, importedQuestion.canonicalUrl);
+      expect(question.source, importedQuestion.source);
+      expect(question.version, importedQuestion.version);
+      expect(question.contentHash, importedQuestion.contentHash);
+    },
+  );
+  test('discursive answer, rubric and explanation version local attempts', () {
+    LocalExam local({
+      required String expectedAnswer,
+      required String rubric,
+      required String explanation,
+    }) => LocalExam(
+      id: 'discursive-version',
+      title: 'Prova',
+      category: 'Direito',
+      source: 'Fonte',
+      durationMinutes: 30,
+      questions: [
+        ImportedQuestion(
+          statement: 'Explique.',
+          options: const [],
+          format: QuestionFormat.openEnded,
+          expectedAnswer: expectedAnswer,
+          rubric: rubric,
+          explanation: explanation,
+        ),
+      ],
+    );
+
+    final original = local(
+      expectedAnswer: 'Resposta 1',
+      rubric: 'Critérios 1',
+      explanation: 'Explicação 1',
+    );
+    expect(
+      local(
+        expectedAnswer: 'Resposta 2',
+        rubric: 'Critérios 1',
+        explanation: 'Explicação 1',
+      ).attemptExamId,
+      isNot(original.attemptExamId),
+    );
+    expect(
+      local(
+        expectedAnswer: 'Resposta 1',
+        rubric: 'Critérios 2',
+        explanation: 'Explicação 1',
+      ).attemptExamId,
+      isNot(original.attemptExamId),
+    );
+    expect(
+      local(
+        expectedAnswer: 'Resposta 1',
+        rubric: 'Critérios 1',
+        explanation: 'Explicação 2',
+      ).attemptExamId,
+      isNot(original.attemptExamId),
+    );
+  });
   test('legacy local drafts load with identity metadata left pending', () {
     final oldExam = LocalExam.fromJson({
       'id': 'legacy',
@@ -139,7 +262,14 @@ void main() {
         source: 'Fonte',
         durationMinutes: 30,
         downloaded: true,
-        questions: draft('Questão').questions,
+        questions: [
+          ImportedQuestion(
+            statement: 'Questão com imagem na alternativa',
+            options: ['A', 'B'],
+            correctIndex: 0,
+            optionImageBase64: {0: base64Encode(Uint8List(16))},
+          ),
+        ],
         importedDocument: ImportedDocument(
           metadata: const {},
           pages: [
@@ -162,7 +292,7 @@ void main() {
     final downloaded = (await store.load()).singleWhere(
       (exam) => exam.downloaded,
     );
-    expect(downloaded.offlineImageBytes, 200);
+    expect(downloaded.offlineImageBytes, 216);
     await expectLater(
       store.removeDownloaded(downloaded.id, activeExamIds: {downloaded.id}),
       throwsA(isA<ActiveAttemptDownloadException>()),
@@ -274,6 +404,28 @@ void main() {
       expect((await store.load()).single.title, 'Recuperada');
     },
   );
+  test('file-backed exam storage restores its previous valid backup', () async {
+    final directory = await Directory.systemTemp.createTemp(
+      'local_exam_store_test',
+    );
+    try {
+      final storage = LocalExamPayloadStore(
+        store: createLocalPayloadStore(directoryPath: directory.path),
+      );
+      await LocalExamStore(storage: storage).save(draft('Versão anterior'));
+      await LocalExamStore(storage: storage).save(draft('Versão atual'));
+
+      final primaryFile = File('${directory.path}/private_exams_v1.json');
+      await primaryFile.writeAsString('conteúdo corrompido');
+
+      final restored = await LocalExamStore(storage: storage).load();
+
+      expect(restored.single.title, 'Versão anterior');
+      expect(await primaryFile.readAsString(), 'conteúdo corrompido');
+    } finally {
+      await directory.delete(recursive: true);
+    }
+  });
   test('large exams save and survive a fresh store instance', () async {
     final questions = List.generate(
       90,
@@ -296,21 +448,37 @@ void main() {
     LocalExamStore.storageOverride = payloadStore;
     expect((await LocalExamStore().load()).single.questions, hasLength(90));
   });
-  test(
-    'failed save preserves and recovers the previous valid version',
-    () async {
-      await LocalExamStore().save(draft('Versão válida'));
-      final previousPayload = payloadStore.current;
-      payloadStore.failWrites = true;
-      await expectLater(
-        LocalExamStore().save(draft('Nova versão')),
-        throwsStateError,
-      );
-      payloadStore.failWrites = false;
-      payloadStore.backup = previousPayload;
-      payloadStore.current = 'broken';
-      expect((await LocalExamStore().load()).single.title, 'Versão válida');
-      expect(payloadStore.backup, previousPayload);
-    },
-  );
+  test('failed save preserves the current payload and backup', () async {
+    await LocalExamStore().save(draft('Versão válida'));
+    final previousPayload = payloadStore.current;
+    final previousBackup = payloadStore.backup;
+    payloadStore.failWrites = true;
+    await expectLater(
+      LocalExamStore().save(draft('Nova versão')),
+      throwsStateError,
+    );
+    expect(payloadStore.current, previousPayload);
+    expect(payloadStore.backup, previousBackup);
+    payloadStore.failWrites = false;
+    expect((await LocalExamStore().load()).single.title, 'Versão válida');
+  });
+  test('a failed queued write does not block the next save', () async {
+    final store = LocalExamStore();
+    await store.save(draft('Versão inicial'));
+
+    final writeGate = Completer<void>();
+    final writeStarted = Completer<void>();
+    payloadStore.writeGate = writeGate;
+    payloadStore.writeStarted = writeStarted;
+    payloadStore.failWrites = true;
+    final failedSave = store.save(draft('Versão que falha'));
+    await writeStarted.future;
+    final nextSave = store.save(draft('Versão seguinte'));
+    writeGate.complete();
+    await expectLater(failedSave, throwsStateError);
+    payloadStore.failWrites = false;
+
+    await nextSave;
+    expect((await store.load()).single.title, 'Versão seguinte');
+  });
 }

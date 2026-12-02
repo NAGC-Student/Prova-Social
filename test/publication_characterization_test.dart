@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:prova_social/core/backend/content_package_service.dart';
 import 'package:prova_social/core/backend/exam_publication_service.dart';
 import 'package:prova_social/core/import/question_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,6 +14,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 // Preservar ou mudar cada item continua sendo decisão das ADRs 0002, 0006 e
 // 0007, não ajuste de teste.
 final requests = <http.Request>[];
+var failPackageUpload = false;
+var publishedQuestionCount = 1;
 
 final _user = {
   'id': '00000000-0000-4000-8000-000000000001',
@@ -67,6 +70,43 @@ void main() {
       publishableKey: 'public-key',
       httpClient: MockClient((request) async {
         requests.add(request);
+        if (request.url.path.endsWith('/questions')) {
+          return http.Response(
+            jsonEncode([
+              for (var index = 0; index < publishedQuestionCount; index++)
+                {'id': 'question-${index + 1}', 'position': index + 1},
+            ]),
+            200,
+            request: request,
+          );
+        }
+        if (request.url.path.endsWith('/exams')) {
+          return http.Response(
+            jsonEncode({
+              'current_version_id': 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+            }),
+            200,
+            request: request,
+          );
+        }
+        if (request.url.path.endsWith('/functions/v1/turso-packages')) {
+          final upload = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response(
+            failPackageUpload
+                ? '{"error":"package_capacity_reached"}'
+                : jsonEncode({
+                    'id': 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+                    'provider': 'turso',
+                    'sha256': upload['sha256'],
+                    'exam_id': upload['examId'],
+                    'exam_version_id': upload['examVersionId'],
+                    'status': 'ready',
+                  }),
+            failPackageUpload ? 503 : 200,
+            headers: const {'content-type': 'application/json'},
+            request: request,
+          );
+        }
         if (request.url.path.endsWith('/logout')) {
           return http.Response('{}', 200, request: request);
         }
@@ -74,6 +114,9 @@ void main() {
           return http.Response(jsonEncode(_user), 200, request: request);
         }
         if (request.url.path.contains('/rpc/')) {
+          final params = jsonDecode(request.body) as Map<String, dynamic>;
+          publishedQuestionCount =
+              (params['p_questions'] as List<dynamic>).length;
           return http.Response(
             jsonEncode('exam-publicado'),
             200,
@@ -96,7 +139,11 @@ void main() {
     );
   });
   tearDownAll(() => Supabase.instance.dispose());
-  setUp(() => requests.clear());
+  setUp(() {
+    requests.clear();
+    failPackageUpload = false;
+    publishedQuestionCount = 1;
+  });
 
   group('fronteira de validação da publicação', () {
     test(
@@ -193,6 +240,41 @@ void main() {
     });
 
     test(
+      'pacote público não contém respostas nem critérios de correção',
+      () async {
+        final discursive =
+            _importada(
+                options: const [],
+                correctIndex: null,
+                format: QuestionFormat.openEnded,
+              )
+              ..explanation = 'Explicação privada'
+              ..expectedAnswer = 'Resposta esperada privada'
+              ..rubric = 'Rubrica privada';
+
+        await _publicar(questions: [discursive]);
+
+        final request = requests.firstWhere(
+          (entry) => entry.url.path.endsWith('/functions/v1/turso-packages'),
+        );
+        final upload = jsonDecode(request.body) as Map<String, dynamic>;
+        final package = ContentPackageService().open(
+          base64Decode(upload['packageBase64'] as String),
+        );
+        final question = (package['questions'] as List).single as Map;
+        expect(question['question_type'], 'discursive');
+        for (final field in [
+          'correct_index',
+          'explanation',
+          'expected_answer',
+          'rubric',
+        ]) {
+          expect(question.containsKey(field), isFalse, reason: field);
+        }
+      },
+    );
+
+    test(
       'a presença de URL de origem troca a RPC, sem mudar o resto',
       () async {
         await _publicar();
@@ -208,12 +290,18 @@ void main() {
       },
     );
 
-    test('a prova é devolvida como publicada mesmo sem pacote digital', () async {
-      // O mock responde [] ao select de questions, então o índice do pacote não
-      // bate (exam_publication_service.dart:170-171) e o erro é engolido em
-      // :195-197. A publicação relacional já aconteceu.
-      final examId = await _publicar();
-      expect(examId, 'exam-publicado');
+    test('expõe falha do pacote sem sugerir republicar a prova', () async {
+      failPackageUpload = true;
+      await expectLater(
+        _publicar(),
+        throwsA(
+          isA<PublishedExamPackageException>().having(
+            (error) => error.examId,
+            'examId',
+            'exam-publicado',
+          ),
+        ),
+      );
       expect(requests.where((r) => r.url.path.contains('/rpc/')), hasLength(1));
       expect(
         requests.where((r) => r.url.path.endsWith('/questions')),

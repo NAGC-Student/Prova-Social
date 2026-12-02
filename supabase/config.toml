@@ -1,0 +1,4 @@
+project_id = "prova-social"
+
+[functions.turso-packages]
+verify_jwt = false

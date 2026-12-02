@@ -45,6 +45,9 @@ begin
   if not exists (select 1 from pg_roles where rolname = 'authenticated') then
     create role authenticated nologin;
   end if;
+  if not exists (select 1 from pg_roles where rolname = 'service_role') then
+    create role service_role nologin bypassrls;
+  end if;
 end
 $$;
 SQL
@@ -121,6 +124,10 @@ for migration in "$repo_dir"/supabase/migrations/*.sql; do
   fi
 done
 
+echo "Executando testes de quota e reserva de pacotes Turso"
+psql "$test_uri" -v ON_ERROR_STOP=1 \
+  -f "$repo_dir/supabase/tests/turso_package_limits.sql"
+
 echo "Executando testes do schema social e de pacotes"
 psql "$test_uri" -v ON_ERROR_STOP=1 \
   -f "$repo_dir/supabase/tests/social_schema.sql"
@@ -189,5 +196,87 @@ end
 \$\$;
 SQL
 
+echo "Executando teste concorrente de reserva de pacote Turso"
+package_owner=99999999-9999-4999-8999-999999999999
+package_hash=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+psql "$test_uri" -v ON_ERROR_STOP=1 <<SQL
+insert into auth.users (id, raw_user_meta_data)
+values ('$package_owner', '{"display_name":"Turso concurrency test"}');
+SQL
+package_exam_id=$(psql "$test_uri" -Atq -v ON_ERROR_STOP=1 <<SQL
+set role authenticated;
+select set_config('request.jwt.claim.sub', '$package_owner', false) as jwt \gset
+select public.publish_exam(
+  'Turso concurrency fixture',
+  'Teste',
+  'Fixture local',
+  'community',
+  2026,
+  30,
+  '[{"statement":"Questão concorrente?","options":["A","B"],"correct_index":0}]'
+) as exam_id \gset
+select :'exam_id';
+SQL
+)
+package_version_id=$(psql "$test_uri" -Atq -v ON_ERROR_STOP=1 \
+  -c "select current_version_id from public.exams where id = '$package_exam_id'")
+if [ -z "$package_exam_id" ] || [ -z "$package_version_id" ]; then
+  echo "Falha: não foi possível preparar a fixture de pacote Turso." >&2
+  exit 1
+fi
+
+package_a="$cluster_root/package_concurrent_a.txt"
+package_b="$cluster_root/package_concurrent_b.txt"
+usage_before=$(psql "$test_uri" -Atq -v ON_ERROR_STOP=1 \
+  -c "select package_count || ':' || compressed_bytes from private.turso_global_package_usage where singleton")
+psql "$test_uri" -Atq -v ON_ERROR_STOP=1 >"$package_a" <<SQL &
+begin;
+set local role service_role;
+select public.reserve_turso_package_upload(
+  '$package_owner', '$package_exam_id', '$package_version_id',
+  'questions.json.gz', '$package_hash', 100, 1000
+) ->> 'result';
+select pg_sleep(2);
+commit;
+SQL
+package_pid_a=$!
+sleep 1
+psql "$test_uri" -Atq -v ON_ERROR_STOP=1 >"$package_b" <<SQL &
+begin;
+set local role service_role;
+select public.reserve_turso_package_upload(
+  '$package_owner', '$package_exam_id', '$package_version_id',
+  'questions.json.gz', '$package_hash', 100, 1000
+) ->> 'result';
+commit;
+SQL
+package_pid_b=$!
+wait "$package_pid_a"
+wait "$package_pid_b"
+
+package_result_a=$(sed -n '1p' "$package_a")
+package_result_b=$(sed -n '1p' "$package_b")
+if [ "$package_result_a" != reserved ] ||
+   [ "$package_result_b" != existing ]; then
+  echo "Falha: reservas concorrentes não foram idempotentes." >&2
+  exit 1
+fi
+
+package_slot_count=$(psql "$test_uri" -Atq -v ON_ERROR_STOP=1 \
+  -c "select count(*) from public.content_files where owner_id = '$package_owner' and exam_id = '$package_exam_id' and exam_version_id = '$package_version_id' and original_name = 'questions.json.gz' and provider = 'turso'")
+usage_after=$(psql "$test_uri" -Atq -v ON_ERROR_STOP=1 \
+  -c "select package_count || ':' || compressed_bytes from private.turso_global_package_usage where singleton")
+usage_before_count=$(printf '%s' "$usage_before" | cut -d: -f1)
+usage_before_bytes=$(printf '%s' "$usage_before" | cut -d: -f2)
+usage_after_count=$(printf '%s' "$usage_after" | cut -d: -f1)
+usage_after_bytes=$(printf '%s' "$usage_after" | cut -d: -f2)
+if [ "$package_slot_count" -ne 1 ] ||
+   [ "$usage_after_count" -ne "$((usage_before_count + 1))" ] ||
+   [ "$usage_after_bytes" -ne "$((usage_before_bytes + 100))" ]; then
+  echo "Falha: concorrência duplicou pacote ou consumiu quota mais de uma vez." >&2
+  exit 1
+fi
+
 rm -f "$result_a" "$result_b"
+rm -f "$package_a" "$package_b"
 echo "Todos os testes PostgreSQL locais passaram."

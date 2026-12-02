@@ -1685,7 +1685,8 @@ class _ImportReviewPageState extends State<ImportReviewPage>
     } catch (error, stackTrace) {
       debugPrint('[PUBLICATION] ERRO: ${error.runtimeType}');
       debugPrint('[PUBLICATION] STACK: $stackTrace');
-      if (error is PublishedMediaAttachmentException) {
+      if (error is PublishedMediaAttachmentException ||
+          error is PublishedExamPackageException) {
         try {
           await _save(pending: false);
         } catch (_) {
@@ -1695,6 +1696,8 @@ class _ImportReviewPageState extends State<ImportReviewPage>
       if (mounted) {
         final message = error is PublishedMediaAttachmentException
             ? 'A prova foi publicada, mas algumas imagens não foram associadas. Ela está disponível sem essas figuras; não publique novamente.'
+            : error is PublishedExamPackageException
+            ? 'A prova foi publicada, mas o pacote compacto para uso offline falhou. Ela continua disponível no catálogo; não publique novamente.'
             : error is PostgrestException &&
                   error.code == 'PGRST202' &&
                   sourceUrl.text.trim().isNotEmpty

@@ -43,10 +43,58 @@ class ContentPackageService {
         throw const FormatException('Conteúdo descompactado excede o limite.');
       }
     }
-    final raw = GZipDecoder().decodeBytes(compressed, verify: true);
+    final List<int> raw;
+    if (maxUncompressedBytes == null) {
+      raw = GZipDecoder().decodeBytes(compressed, verify: true);
+    } else {
+      final output = _BoundedOutputMemoryStream(maxUncompressedBytes);
+      final valid = GZipDecoder().decodeStream(
+        InputMemoryStream(compressed),
+        output,
+        verify: true,
+      );
+      if (!valid) throw const FormatException('Pacote gzip inválido.');
+      raw = output.getBytes();
+    }
     if (maxUncompressedBytes != null && raw.length > maxUncompressedBytes) {
       throw const FormatException('Conteúdo descompactado excede o limite.');
     }
     return Map<String, dynamic>.from(jsonDecode(utf8.decode(raw)) as Map);
+  }
+}
+
+class _BoundedOutputMemoryStream extends OutputMemoryStream {
+  _BoundedOutputMemoryStream(this.maxBytes);
+
+  final int maxBytes;
+
+  void _ensureCapacity(int count) {
+    if (count < 0 || length + count > maxBytes) {
+      throw const FormatException('Conteúdo descompactado excede o limite.');
+    }
+  }
+
+  @override
+  void writeByte(int value) {
+    _ensureCapacity(1);
+    super.writeByte(value);
+  }
+
+  @override
+  void writeBytes(List<int> bytes, {int? length}) {
+    _ensureCapacity(length ?? bytes.length);
+    super.writeBytes(bytes, length: length);
+  }
+
+  @override
+  void writeStream(InputStream stream) {
+    _ensureCapacity(stream.length);
+    super.writeStream(stream);
+  }
+
+  @override
+  void writeBackReference(int distance, int count) {
+    _ensureCapacity(count);
+    super.writeBackReference(distance, count);
   }
 }

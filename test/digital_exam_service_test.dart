@@ -14,6 +14,7 @@ void main() {
     'downloads, decompresses and saves the exam plus its images offline',
     () async {
       const examId = 'exam-1';
+      const examVersionId = 'version-1';
       const questionId = 'question-1';
       const assetId = 'asset-1';
       final image = [0xff, 0xd8, 0xff, 0xd9];
@@ -22,6 +23,7 @@ void main() {
       final questionsPackage = packages.create({
         'schemaVersion': 1,
         'examId': examId,
+        'examVersionId': examVersionId,
         'questions': [
           {
             'id': questionId,
@@ -29,12 +31,22 @@ void main() {
             'topic': 'Geografia',
             'statement': 'Identifique a figura abaixo.',
             'options': ['Mapa A', 'Mapa B'],
+            'question_type': 'objective',
+          },
+          {
+            'id': 'question-discursive',
+            'position': 2,
+            'topic': 'História',
+            'statement': 'Explique a relação entre os eventos.',
+            'options': [],
+            'question_type': 'discursive',
           },
         ],
       });
       final manifestPackage = packages.create({
         'schemaVersion': 1,
         'examId': examId,
+        'examVersionId': examVersionId,
         'title': 'Prova compactada',
         'category': 'Conhecimentos gerais',
         'sourceName': 'Banca',
@@ -67,8 +79,18 @@ void main() {
             if (idFilter == null) {
               return http.Response(
                 jsonEncode([
-                  {'id': 'manifest', 'original_name': 'manifest.json.gz'},
-                  {'id': 'questions', 'original_name': 'questions.json.gz'},
+                  {
+                    'id': 'manifest',
+                    'original_name': 'manifest.json.gz',
+                    'exam_version_id': examVersionId,
+                    'provider': 'supabase_storage',
+                  },
+                  {
+                    'id': 'questions',
+                    'original_name': 'questions.json.gz',
+                    'exam_version_id': examVersionId,
+                    'provider': 'supabase_storage',
+                  },
                 ]),
                 200,
                 headers: {'content-type': 'application/json'},
@@ -80,6 +102,7 @@ void main() {
             return http.Response(
               jsonEncode({
                 'object_key': 'packages/$id.json.gz',
+                'provider': 'supabase_storage',
                 'sha256': package.sha256,
                 'compressed_bytes': package.bytes.length,
                 'uncompressed_bytes': package.uncompressedBytes,
@@ -117,6 +140,7 @@ void main() {
           author: 'Banca antiga',
           durationMinutes: 60,
           attempts: 0,
+          currentVersionId: examVersionId,
           questions: [],
         ),
       );
@@ -125,10 +149,13 @@ void main() {
       expect(downloaded.title, 'Prova compactada');
       expect(downloaded.durationMinutes, 75);
       expect(downloaded.exam.isLocal, isFalse);
-      expect(downloaded.exam.questions.single.id, questionId);
-      expect(downloaded.exam.questions.single.correctIndex, isNull);
-      expect(downloaded.exam.questions.single.media.single.id, assetId);
-      expect(downloaded.exam.questions.single.media.single.localBytes, image);
+      expect(downloaded.exam.questions, hasLength(2));
+      expect(downloaded.exam.questions.first.id, questionId);
+      expect(downloaded.exam.questions.first.correctIndex, isNull);
+      expect(downloaded.exam.questions.first.media.single.id, assetId);
+      expect(downloaded.exam.questions.first.media.single.localBytes, image);
+      expect(downloaded.exam.questions.last.isDiscursive, isTrue);
+      expect(downloaded.exam.questions.last.options, isEmpty);
       expect(
         requestLog.where((path) => path.contains('/storage/v1/object/')),
         hasLength(3),

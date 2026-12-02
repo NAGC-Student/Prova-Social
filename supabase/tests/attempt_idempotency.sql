@@ -20,7 +20,7 @@ do $$
 declare
   v_exam_id uuid;
   v_media_exam_id uuid;
-  v_media_asset_id uuid := 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+  v_media_asset_id uuid;
   v_rejected boolean;
 begin
   v_rejected := false;
@@ -91,12 +91,12 @@ begin
   end if;
 
   insert into public.media_assets (
-    id, owner_id, object_key, sha256, mime_type, byte_size
+    owner_id, object_key, sha256, mime_type, byte_size
   ) values (
-    v_media_asset_id, auth.uid(),
+    auth.uid(),
     auth.uid()::text || '/media/' || repeat('a', 64) || '.jpg',
     repeat('a', 64), 'image/jpeg', 128
-  );
+  ) returning id into v_media_asset_id;
   v_media_exam_id := public.publish_exam_with_media(
     'Prova com figura', 'Teste', 'Fonte comunitária', 'community', 2026, 30,
     '[{"statement":"Questão com figura?","topic":"Geral","options":["Primeira","Segunda"],"correct_index":1}]',
@@ -451,5 +451,100 @@ begin
 end
 $$;
 rollback;
+
+-- The current idempotent RPC retains discursive review and its content version.
+insert into public.exams (
+  id, author_id, title, description, category, source_name, source_type,
+  duration_minutes, status, is_public, question_count
+) values (
+  '12121212-1212-4212-8212-121212121212',
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'Discursive idempotent exam', '', 'Test', 'Fixture', 'community',
+  30, 'published', true, 1
+);
+insert into public.exam_versions (id, exam_id, content_hash, description)
+values (
+  '34343434-3434-4434-8434-343434343434',
+  '12121212-1212-4212-8212-121212121212',
+  repeat('a', 64),
+  'Discursive fixture version'
+);
+update public.exams
+set current_version_id = '34343434-3434-4434-8434-343434343434'
+where id = '12121212-1212-4212-8212-121212121212';
+insert into public.questions (
+  id, exam_id, position, topic, statement, options, question_type,
+  explanation, expected_answer, rubric
+) values (
+  '56565656-5656-4656-8656-565656565656',
+  '12121212-1212-4212-8212-121212121212',
+  1, 'History', 'Explain the relationship between the events.',
+  '[]'::jsonb, 'discursive', 'Post-submit context.',
+  'Model answer.', 'Name two relevant elements.'
+);
+
+set role authenticated;
+select set_config(
+  'request.jwt.claim.sub',
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  false
+);
+do $$
+declare
+  first_result jsonb;
+  repeated_result jsonb;
+  review_item jsonb;
+  v_attempt_id uuid;
+begin
+  first_result := public.submit_exam_attempt(
+    '12121212-1212-4212-8212-121212121212',
+    '{}'::jsonb,
+    '{}'::uuid[],
+    30,
+    '78787878-7878-4878-8878-787878787878'
+  );
+  repeated_result := public.submit_exam_attempt(
+    '12121212-1212-4212-8212-121212121212',
+    '{}'::jsonb,
+    '{}'::uuid[],
+    30,
+    '78787878-7878-4878-8878-787878787878'
+  );
+  review_item := first_result -> 'review' -> 0;
+  v_attempt_id := (first_result ->> 'attempt_id')::uuid;
+
+  if (first_result ->> 'total')::integer <> 0
+     or (first_result ->> 'correct')::integer <> 0
+     or first_result ->> 'exam_version_id'
+       <> '34343434-3434-4434-8434-343434343434'
+     or review_item ->> 'question_type' <> 'discursive'
+     or review_item ->> 'expected_answer' <> 'Model answer.'
+     or review_item ->> 'rubric' <> 'Name two relevant elements.'
+     or review_item ->> 'explanation' <> 'Post-submit context.'
+     or review_item -> 'selected_index' <> 'null'::jsonb
+     or review_item -> 'is_correct' <> 'null'::jsonb then
+    raise exception 'discursive review payload or scoring is incorrect: %', first_result;
+  end if;
+  if not (repeated_result ->> 'duplicate')::boolean
+     or repeated_result -> 'review' -> 0 ->> 'expected_answer'
+       <> 'Model answer.' then
+    raise exception 'idempotent retry did not retain discursive review';
+  end if;
+  if not exists (
+    select 1 from public.attempts
+    where id = v_attempt_id
+      and exam_version_id = '34343434-3434-4434-8434-343434343434'
+      and total_count = 0 and correct_count = 0
+  ) or not exists (
+    select 1 from public.attempt_answers
+    where attempt_id = v_attempt_id
+      and question_id = '56565656-5656-4656-8656-565656565656'
+      and selected_index is null and is_correct is null
+  ) then
+    raise exception 'discursive attempt was not stored as ungraded and versioned';
+  end if;
+end
+$$;
+reset role;
 
 select 'attempt idempotency tests passed' as result;

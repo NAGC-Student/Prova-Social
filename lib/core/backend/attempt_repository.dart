@@ -52,21 +52,38 @@ class AttemptRepository implements AttemptSubmitter {
       final rawReview = List<Map<String, dynamic>>.from(
         response['review'] as List<dynamic>? ?? const [],
       );
-      final keys = <String, int>{
-        for (final item in rawReview)
-          item['question_id'] as String: item['correct_index'] as int,
-      };
-      final selectedById = <String, int>{
-        for (final item in rawReview)
-          if (item['selected_index'] case final int selected)
-            item['question_id'] as String: selected,
-      };
-      final reviewIdsResult = <String>{
-        for (final item in rawReview)
-          if (item['marked_for_review'] == true) item['question_id'] as String,
-      };
+      final reviewByQuestionId = <String, Map<String, dynamic>>{};
+      final keys = <String, int>{};
+      final selectedById = <String, int>{};
+      final reviewIdsResult = <String>{};
+      for (final item in rawReview) {
+        final questionId = item['question_id'];
+        if (questionId is! String) continue;
+        reviewByQuestionId[questionId] = item;
+        final correctIndex = item['correct_index'];
+        if (correctIndex is int) keys[questionId] = correctIndex;
+        final selectedIndex = item['selected_index'];
+        if (selectedIndex is int) selectedById[questionId] = selectedIndex;
+        if (item['marked_for_review'] == true) {
+          reviewIdsResult.add(questionId);
+        }
+      }
       final correctedQuestions = exam.questions
-          .map((question) => question.copyWith(correctIndex: keys[question.id]))
+          .map((question) {
+            final item = reviewByQuestionId[question.id];
+            final type = switch (item?['question_type']) {
+              'objective' => QuestionType.objective,
+              'discursive' => QuestionType.discursive,
+              _ => question.type,
+            };
+            return question.copyWith(
+              correctIndex: keys[question.id],
+              type: type,
+              explanation: item?['explanation'] as String?,
+              expectedAnswer: item?['expected_answer'] as String?,
+              rubric: item?['rubric'] as String?,
+            );
+          })
           .toList(growable: false);
       // O banco de dados valida correct_index entre 0 e 7, mas não cruza com o
       // tamanho de alternatives da questão. Um gabarito fora do intervalo
@@ -88,7 +105,7 @@ class AttemptRepository implements AttemptSubmitter {
       }
       return ExamResult(
         exam: exam.copyWith(questions: correctedQuestions),
-        examVersionId: exam.currentVersion?.id ?? '',
+        examVersionId: exam.currentVersionId ?? exam.currentVersion?.id ?? '',
         answers: answers,
         markedForReview: reviewIdsResult,
         durationSeconds: submission.durationSeconds,

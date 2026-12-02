@@ -112,6 +112,33 @@ void main() {
         isNot(ContentVersion.ofQuestions(const [other, _question])),
       );
     });
+
+    test('discursive grading content changes the content version', () {
+      const base = Question(
+        topic: 'História',
+        statement: 'Explique a relação.',
+        options: [],
+        type: QuestionType.discursive,
+        expectedAnswer: 'Resposta A.',
+        rubric: 'Dois elementos.',
+      );
+      expect(
+        ContentVersion.ofQuestions([base]),
+        isNot(
+          ContentVersion.ofQuestions([
+            base.copyWith(expectedAnswer: 'Resposta B.'),
+          ]),
+        ),
+      );
+      expect(
+        ContentVersion.ofQuestions([base]),
+        isNot(
+          ContentVersion.ofQuestions([
+            base.copyWith(rubric: 'Três elementos.'),
+          ]),
+        ),
+      );
+    });
   });
 
   group('ContentVersion.ofImportedQuestions', () {
@@ -135,6 +162,27 @@ void main() {
         ContentVersion.ofImportedQuestions([_imported(topic: 'Geral')]),
       );
     });
+
+    test('expected answer and rubric affect discursive imported versions', () {
+      final base = _imported(format: QuestionFormat.openEnded)
+        ..expectedAnswer = 'Resposta A.'
+        ..rubric = 'Dois elementos.';
+      final changedAnswer = _imported(format: QuestionFormat.openEnded)
+        ..expectedAnswer = 'Resposta B.'
+        ..rubric = 'Dois elementos.';
+      final changedRubric = _imported(format: QuestionFormat.openEnded)
+        ..expectedAnswer = 'Resposta A.'
+        ..rubric = 'Três elementos.';
+
+      expect(
+        ContentVersion.ofImportedQuestions([base]),
+        isNot(ContentVersion.ofImportedQuestions([changedAnswer])),
+      );
+      expect(
+        ContentVersion.ofImportedQuestions([base]),
+        isNot(ContentVersion.ofImportedQuestions([changedRubric])),
+      );
+    });
   });
 
   test('attemptExamId preserva exatamente o hash legado', () {
@@ -156,6 +204,28 @@ void main() {
     expect(
       exam.attemptExamId,
       isNot('local-test-${ContentVersion.ofImportedQuestions([_imported()])}'),
+    );
+  });
+
+  test('discursive changes do not reuse an old local attempt identifier', () {
+    ImportedQuestion discursive(String answer) => _imported(
+      options: const [],
+      correctIndex: null,
+      format: QuestionFormat.openEnded,
+    )..expectedAnswer = answer;
+
+    LocalExam local(String answer) => LocalExam(
+      id: 'local-discursive',
+      title: 'Prova',
+      category: 'Geral',
+      source: 'Fonte',
+      durationMinutes: 30,
+      questions: [discursive(answer)],
+    );
+
+    expect(
+      local('Resposta A.').attemptExamId,
+      isNot(local('Resposta B.').attemptExamId),
     );
   });
 }

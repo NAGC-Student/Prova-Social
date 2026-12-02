@@ -697,7 +697,7 @@ class _ScoreCard extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 correctableCount == 0
-                    ? 'Nenhuma questão tem gabarito para corrigir'
+                    ? 'Nenhuma questão pode ser corrigida automaticamente'
                     : '$correct de $correctableCount questões corrigíveis',
                 style: TextStyle(
                   color: scheme.onPrimaryContainer.withValues(alpha: 0.9),

@@ -20,6 +20,7 @@ Map<String, dynamic> examRow(String id, String createdAt) => {
   'duration_minutes': 60,
   'attempts_count': 0,
   'created_at': createdAt,
+  'current_version_id': 'version-$id',
   'questions': [
     {
       'id': 'question-$id',
@@ -27,6 +28,7 @@ Map<String, dynamic> examRow(String id, String createdAt) => {
       'position': 1,
       'topic': 'Math',
       'statement': 'A question with enough text?',
+      'question_type': 'objective',
       'options': [
         {'text': 'First'},
         {'text': 'Second'},
@@ -48,6 +50,7 @@ void main() {
     expect(exam.institution, 'Polícia Militar de São Paulo');
     expect(exam.instance, 'Prova objetiva — Parte I');
     expect(exam.year, 2024);
+    expect(exam.currentVersionId, 'version-authored');
   });
 
   test('maps question media to the stable question record', () {
@@ -81,6 +84,17 @@ void main() {
       exam.questions.single.media.single.altText,
       'Página original da questão',
     );
+  });
+
+  test('maps discursive question type from the public catalog', () {
+    final row = examRow('discursive', '2026-09-29T10:00:00+00:00');
+    final question = (row['questions'] as List).single as Map<String, dynamic>;
+    question['question_type'] = 'discursive';
+
+    final exam = ExamRepository.mapPublishedExam(row, [question]);
+
+    expect(exam.questions.single.isDiscursive, isTrue);
+    expect(exam.questions.single.options, ['First', 'Second']);
   });
 
   test(

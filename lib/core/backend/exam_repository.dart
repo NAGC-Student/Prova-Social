@@ -30,9 +30,9 @@ class ExamRepository {
   static const _examSelect =
       'id,title,description,category,source_name,source_type,source_url,year,'
       'board,institution,instance,'
-      'duration_minutes,attempts_count,created_at,'
+      'duration_minutes,attempts_count,created_at,current_version_id,'
       'profiles!exams_author_id_fkey(display_name),'
-      'questions(id,exam_id,position,topic,statement,options,created_at),'
+      'questions(id,exam_id,position,topic,statement,options,question_type,created_at),'
       'exam_media(asset_id,question_position,role,alt_text,'
       'media_assets(id,object_key,mime_type,sha256))';
 
@@ -221,6 +221,7 @@ class ExamRepository {
     instance: row['instance'] as String?,
     sourceType: ExamSourceType.fromDatabase(row['source_type']),
     sourceUrl: row['source_url'] is String ? row['source_url'] as String : null,
+    currentVersionId: row['current_version_id'] as String?,
     questions: questionRows.map((question) {
       final rawOptions = List<dynamic>.from(question['options'] as List);
       final mediaRows =
@@ -244,6 +245,9 @@ class ExamRepository {
             )
             .toList(),
         correctIndex: null,
+        type: question['question_type'] == 'discursive'
+            ? QuestionType.discursive
+            : QuestionType.objective,
         media: [
           for (final relation in mediaRows)
             if (relation['role'] == 'question_figure' &&

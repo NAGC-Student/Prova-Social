@@ -258,6 +258,7 @@ class Exam {
     this.sourceType = ExamSourceType.unverified,
     this.sourceUrl,
     this.isLocal = false,
+    this.currentVersionId,
     this.currentVersion,
     this.versions = const [],
   });
@@ -278,6 +279,7 @@ class Exam {
   final List<Question> questions;
   final ExamSourceType sourceType;
   final String? sourceUrl;
+  final String? currentVersionId;
   final ExamVersion? currentVersion;
   final List<ExamVersion> versions;
 
@@ -293,6 +295,7 @@ class Exam {
     String? institution,
     String? instance,
     ExamVersion? currentVersion,
+    String? currentVersionId,
     List<ExamVersion>? versions,
   }) => Exam(
     id: id,
@@ -311,6 +314,7 @@ class Exam {
     questions: questions ?? this.questions,
     sourceType: sourceType,
     sourceUrl: sourceUrl,
+    currentVersionId: currentVersionId ?? this.currentVersionId,
     currentVersion: currentVersion ?? this.currentVersion,
     versions: versions ?? this.versions,
   );

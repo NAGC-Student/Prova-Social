@@ -151,6 +151,55 @@ void main() {
     expect(find.text('Filtrar questões para revisar'), findsOneWidget);
   });
 
+  testWidgets('discursive review is explicitly ungraded and shows guidance', (
+    tester,
+  ) async {
+    const exam = Exam(
+      id: 'discursive-review',
+      title: 'Prova discursiva',
+      category: 'História',
+      description: '',
+      author: 'Fonte',
+      durationMinutes: 30,
+      attempts: 0,
+      questions: [
+        Question(
+          id: 'q1',
+          topic: 'História',
+          statement: 'Explique a relação entre os eventos.',
+          options: [],
+          type: QuestionType.discursive,
+          expectedAnswer: 'Resposta modelo.',
+          rubric: 'Citar dois elementos.',
+        ),
+      ],
+    );
+    final result = ExamResult(
+      exam: exam,
+      answers: const {},
+      markedForReview: const {},
+      durationSeconds: 60,
+      finishedAt: DateTime.utc(2026, 10, 31),
+    );
+
+    await tester.pumpWidget(MaterialApp(home: ReviewPage(result: result)));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Questão 1 · Discursiva · sem correção automática'),
+      findsOneWidget,
+    );
+    expect(find.text('Resposta esperada: Resposta modelo.'), findsOneWidget);
+    expect(
+      find.text('Critérios de correção: Citar dois elementos.'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Sua resposta: Resposta textual não registrada nesta versão'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('retry opens a new attempt with only the wrong questions', (
     tester,
   ) async {

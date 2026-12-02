@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/brand.dart';
+import '../../core/backend/digital_exam_service.dart';
 import '../../core/backend/exam_repository.dart';
 import '../../core/backend/local_exam_store.dart';
 import '../../core/backend/attempt_sync_service.dart';
@@ -257,8 +258,38 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _openExam(Exam exam) {
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => ExamDetails(exam: exam)));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ExamDetails(
+          exam: exam,
+          isDownloaded: localExams.any(
+            (item) => item.id == exam.id && item.downloaded,
+          ),
+          onDownload: () => _downloadExam(exam),
+        ),
+      ),
+    );
+  }
+
+  Future<bool> _downloadExam(Exam exam) async {
+    try {
+      final local = await DigitalExamService(client: Supabase.instance.client)
+          .download(exam);
+      await LocalExamStore().save(local);
+      await _loadLocal();
+      return true;
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Não foi possível baixar a prova. Tente novamente depois.',
+            ),
+          ),
+        );
+      }
+      return false;
+    }
   }
 
   void _continueAttempt(Exam exam) {

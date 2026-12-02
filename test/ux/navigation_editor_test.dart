@@ -175,10 +175,42 @@ void main() {
             request: request,
           );
         }
+        if (request.url.path.endsWith('/questions')) {
+          return http.Response(
+            jsonEncode([
+              {'id': 'published-question-id', 'position': 1},
+            ]),
+            200,
+            request: request,
+          );
+        }
+        if (request.url.path.endsWith('/exams')) {
+          return http.Response(
+            jsonEncode({'current_version_id': 'published-version-id'}),
+            200,
+            request: request,
+          );
+        }
         if (request.url.path.contains('/rpc/')) {
           return http.Response(
             jsonEncode('published-exam-id'),
             200,
+            request: request,
+          );
+        }
+        if (request.url.path.endsWith('/functions/v1/turso-packages')) {
+          final upload = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response(
+            jsonEncode({
+              'id': upload['originalName'],
+              'provider': 'turso',
+              'sha256': upload['sha256'],
+              'exam_id': upload['examId'],
+              'exam_version_id': upload['examVersionId'],
+              'status': 'ready',
+            }),
+            201,
+            headers: const {'content-type': 'application/json'},
             request: request,
           );
         }

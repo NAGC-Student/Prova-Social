@@ -149,4 +149,52 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     store.dispose();
   });
+
+  testWidgets('Focus Mode explains the current discursive response limit', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = AttemptDraftStore(storage: _MemoryDraftStorage());
+    final syncService = AttemptSyncService(
+      store: AttemptQueueStore(storage: _MemoryQueueStorage()),
+    );
+    const exam = Exam(
+      id: 'discursive-focus',
+      category: 'História',
+      title: 'Prova discursiva',
+      description: '',
+      author: 'Fonte',
+      durationMinutes: 30,
+      attempts: 0,
+      questions: [
+        Question(
+          id: 'q1',
+          topic: 'História',
+          statement: 'Explique a relação entre os eventos.',
+          options: [],
+          type: QuestionType.discursive,
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: QuizPage(exam: exam, draftStore: store, syncService: syncService),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Questão discursiva. A resposta textual não pode ser registrada nesta versão.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Explique a relação entre os eventos.'), findsOneWidget);
+    expect(find.text('Alternativa A'), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    await store.flush();
+    store.dispose();
+  });
 }

@@ -13,6 +13,8 @@ import 'local_exam_payload_store.dart';
 import '../import/question_parser.dart';
 import '../import/imported_document.dart';
 
+final _base64Characters = RegExp(r'^[A-Za-z0-9+/]*={0,2}$');
+
 /// Local-only content. Authentication never changes its visibility.
 class LocalExam {
   LocalExam({
@@ -46,12 +48,24 @@ class LocalExam {
   final ImportedDocument? importedDocument;
   final bool downloaded;
   final ExamSourceType sourceType;
-  int get offlineImageBytes =>
-      importedDocument?.pages.fold<int>(
-        0,
-        (total, page) => total + (page.previewBytes?.length ?? 0),
-      ) ??
-      0;
+  int get offlineImageBytes {
+    final pageBytes =
+        importedDocument?.pages.fold<int>(
+          0,
+          (total, page) => total + (page.previewBytes?.length ?? 0),
+        ) ??
+        0;
+    final optionBytes = questions.fold<int>(
+      0,
+      (total, question) =>
+          total +
+          question.optionImageBase64.values.fold<int>(
+            0,
+            (bytes, encoded) => bytes + _decodedBase64Length(encoded),
+          ),
+    );
+    return pageBytes + optionBytes;
+  }
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -129,7 +143,12 @@ class LocalExam {
   // Editing the question set starts a distinct attempt instead of restoring
   // answers against different alternatives.
   String get attemptExamId =>
-      '$id-${sha256.convert(utf8.encode(jsonEncode(questions.map((q) => {'statement': q.statement, 'options': q.options, 'correctIndex': q.correctIndex}).toList())))}';
+      '$id-${sha256.convert(utf8.encode(jsonEncode(questions.map((q) => {
+        'statement': q.statement,
+        'options': q.options,
+        'correctIndex': q.correctIndex,
+        if (q.format == QuestionFormat.openEnded) ...{'format': q.format.name, 'expectedAnswer': q.expectedAnswer, 'rubric': q.rubric, 'explanation': q.explanation},
+      }).toList())))}';
 
   Exam get exam => Exam(
     id: downloaded ? id : attemptExamId,
@@ -151,7 +170,9 @@ class LocalExam {
         .map(
           (e) => Question(
             id: downloaded ? e.value.id : '$id-${e.key}',
-            topic: category,
+            topic: e.value.topic?.trim().isNotEmpty == true
+                ? e.value.topic!.trim()
+                : category,
             statement: e.value.statement,
             options: [
               for (var option = 0; option < e.value.options.length; option++)
@@ -160,6 +181,16 @@ class LocalExam {
                     : 'Alternativa ${String.fromCharCode(65 + option)} (imagem na página original)',
             ],
             correctIndex: e.value.correctIndex,
+            type: e.value.format == QuestionFormat.openEnded
+                ? QuestionType.discursive
+                : QuestionType.objective,
+            explanation: e.value.explanation,
+            expectedAnswer: e.value.expectedAnswer,
+            rubric: e.value.rubric,
+            canonicalUrl: e.value.canonicalUrl,
+            source: e.value.source,
+            version: e.value.version,
+            contentHash: e.value.contentHash,
             media: [
               if (importedDocument != null)
                 for (final number in e.value.sourcePages)
@@ -200,6 +231,18 @@ class ActiveAttemptDownloadException implements Exception {
   @override
   String toString() =>
       'Conclua a tentativa ativa antes de remover as imagens offline.';
+}
+
+int _decodedBase64Length(String value) {
+  if (value.length % 4 != 0 || !_base64Characters.hasMatch(value)) {
+    throw const FormatException('Imagem de alternativa inválida.');
+  }
+  final padding = value.endsWith('==')
+      ? 2
+      : value.endsWith('=')
+      ? 1
+      : 0;
+  return value.length ~/ 4 * 3 - padding;
 }
 
 class LocalExamStore {

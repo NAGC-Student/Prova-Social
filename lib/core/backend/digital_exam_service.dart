@@ -37,6 +37,7 @@ class DigitalExamService {
 
   Future<DigitalExamUpload> upload({
     required String examId,
+    String? examVersionId,
     required Map<String, Object?> manifest,
     required List<Map<String, Object?>> questions,
     List<ExamMediaInput> media = const [],
@@ -62,13 +63,23 @@ class DigitalExamService {
       };
     }, growable: false);
 
+    final publicQuestions = [
+      for (final question in questions)
+        Map<String, Object?>.of(question)
+          ..remove('correct_index')
+          ..remove('explanation')
+          ..remove('expected_answer')
+          ..remove('rubric'),
+    ];
     final questionsPayload = _packages.create({
       'schemaVersion': 1,
       'examId': examId,
-      'questions': questions,
+      'examVersionId': ?examVersionId,
+      'questions': publicQuestions,
     });
     final questionsFile = await _content.uploadExamPackage(
       examId: examId,
+      examVersionId: examVersionId,
       fileName: 'questions.json.gz',
       package: questionsPayload,
     );
@@ -77,11 +88,13 @@ class DigitalExamService {
       ...manifest,
       'schemaVersion': 1,
       'examId': examId,
+      'examVersionId': ?examVersionId,
       'questionsFileId': questionsFile['id'],
       'media': mediaIndex,
     });
     final manifestFile = await _content.uploadExamPackage(
       examId: examId,
+      examVersionId: examVersionId,
       fileName: 'manifest.json.gz',
       package: manifestPayload,
     );
@@ -100,13 +113,25 @@ class DigitalExamService {
     Map<String, dynamic>? manifest;
     List<Map<String, dynamic>> packageQuestions = const [];
     try {
-      final files = await _content.readyPackagesForExam(fallback.id);
-      final manifestFile = files
-          .where((file) => file['original_name'] == 'manifest.json.gz')
-          .firstOrNull;
-      final latestQuestionsFile = files
-          .where((file) => file['original_name'] == 'questions.json.gz')
-          .firstOrNull;
+      final files = await _content.readyPackagesForExam(
+        fallback.id,
+        examVersionId: fallback.currentVersionId,
+      );
+      Map<String, dynamic>? matchingFile(String name) {
+        final candidates = files.where((file) => file['original_name'] == name);
+        final versioned = candidates
+            .where(
+              (file) => file['exam_version_id'] == fallback.currentVersionId,
+            )
+            .firstOrNull;
+        return versioned ??
+            candidates
+                .where((file) => file['exam_version_id'] == null)
+                .firstOrNull;
+      }
+
+      final manifestFile = matchingFile('manifest.json.gz');
+      final latestQuestionsFile = matchingFile('questions.json.gz');
       if (manifestFile != null && latestQuestionsFile != null) {
         final manifestPayload = _packages.open(
           await _content.downloadPackage(manifestFile['id'] as String),
@@ -132,6 +157,13 @@ class DigitalExamService {
             questionsPayload['examId'] != fallback.id ||
             manifestPayload['schemaVersion'] != 1 ||
             questionsPayload['schemaVersion'] != 1 ||
+            manifestFile['exam_version_id'] !=
+                questionsFile['exam_version_id'] ||
+            (manifestFile['exam_version_id'] != null &&
+                (manifestPayload['examVersionId'] !=
+                        manifestFile['exam_version_id'] ||
+                    questionsPayload['examVersionId'] !=
+                        manifestFile['exam_version_id'])) ||
             questionsPayload['questions'] is! List) {
           throw const FormatException('Pacote pertence a outra prova.');
         }
@@ -163,6 +195,9 @@ class DigitalExamService {
                 'topic': fallback.questions[index].topic,
                 'statement': fallback.questions[index].statement,
                 'options': fallback.questions[index].options,
+                'question_type': fallback.questions[index].isDiscursive
+                    ? 'discursive'
+                    : 'objective',
               },
           ]
         : packageQuestions;
@@ -174,19 +209,26 @@ class DigitalExamService {
       final row = sourceQuestions[index];
       final statement = row['statement'];
       final optionsRaw = row['options'];
+      final rawQuestionType = row['question_type'];
       if (statement is! String ||
           statement.trim().length < 2 ||
-          optionsRaw is! List) {
+          optionsRaw is! List ||
+          (rawQuestionType != null &&
+              rawQuestionType != 'objective' &&
+              rawQuestionType != 'discursive')) {
         throw const FormatException('Questão inválida no pacote.');
       }
+      final format = rawQuestionType == 'discursive'
+          ? QuestionFormat.openEnded
+          : QuestionFormat.multipleChoice;
       final options = optionsRaw
           .map(
             (option) => option is Map ? '${option['text'] ?? ''}' : '$option',
           )
           .toList(growable: false);
-      if (options.length < 2 ||
-          options.length > 8 ||
-          options.any((v) => v.trim().isEmpty)) {
+      if (options.length > 8 ||
+          options.any((v) => v.trim().isEmpty) ||
+          (format != QuestionFormat.openEnded && options.length < 2)) {
         throw const FormatException('Alternativas inválidas no pacote.');
       }
       importedQuestions.add(
@@ -196,6 +238,7 @@ class DigitalExamService {
           options: options,
           number: (row['position'] as num?)?.toInt() ?? index + 1,
           topic: row['topic'] as String? ?? 'Geral',
+          format: format,
           confidence: 1,
           reviewState: QuestionReviewState.reviewed,
         ),

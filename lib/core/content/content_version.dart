@@ -8,8 +8,7 @@ import '../import/question_parser.dart';
 /// Identidade canônica da revisão de conteúdo de uma prova.
 ///
 /// O hash cobre a posição, o enunciado, as alternativas, o gabarito, o tópico
-/// e, para questões importadas, o formato. Resposta esperada e rubrica entram
-/// aqui quando o modelo de questão discursiva existir (ADR-0002, etapa 2).
+/// e o formato. Conteúdo de correção discursiva também invalida a versão.
 ///
 /// A posição faz parte do hash porque as respostas do rascunho são posicionais:
 /// reordenar questões invalida a tentativa mesmo que o conjunto seja o mesmo.
@@ -24,6 +23,12 @@ abstract final class ContentVersion {
         ],
         'correctIndex': questions[position].correctIndex,
         'topic': _normalizeTopic(questions[position].topic),
+        if (questions[position].isDiscursive) ...{
+          'type': questions[position].type.name,
+          'explanation': questions[position].explanation,
+          'expectedAnswer': questions[position].expectedAnswer,
+          'rubric': questions[position].rubric,
+        },
       },
   ]);
 
@@ -39,6 +44,11 @@ abstract final class ContentVersion {
             'correctIndex': questions[position].correctIndex,
             'topic': _normalizeTopic(questions[position].topic),
             'format': questions[position].format.name,
+            if (questions[position].format == QuestionFormat.openEnded) ...{
+              'explanation': questions[position].explanation,
+              'expectedAnswer': questions[position].expectedAnswer,
+              'rubric': questions[position].rubric,
+            },
           },
       ]);
 

@@ -6,9 +6,14 @@ import '../widgets/brand.dart';
 import 'github_release_service.dart';
 
 class UpdateGate extends StatefulWidget {
-  const UpdateGate({required this.child, super.key});
+  const UpdateGate({
+    required this.child,
+    this.releaseService = const GithubReleaseService(),
+    super.key,
+  });
 
   final Widget child;
+  final GithubReleaseService releaseService;
 
   @override
   State<UpdateGate> createState() => _UpdateGateState();
@@ -20,7 +25,9 @@ class _UpdateGateState extends State<UpdateGate> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!checked && !kIsWeb) {
+    if (!checked &&
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.android) {
       checked = true;
       WidgetsBinding.instance.addPostFrameCallback((_) => _check());
     }
@@ -28,7 +35,7 @@ class _UpdateGateState extends State<UpdateGate> {
 
   Future<void> _check() async {
     try {
-      final release = await const GithubReleaseService().findUpdate();
+      final release = await widget.releaseService.findUpdate();
       if (release == null || !mounted) return;
       await showDialog<void>(
         context: context,

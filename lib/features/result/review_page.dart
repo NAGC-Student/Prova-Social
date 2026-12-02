@@ -111,13 +111,20 @@ class _ReviewPageState extends State<ReviewPage> {
                           selected != null &&
                           question.correctIndex != null &&
                           selected != question.correctIndex;
-                      final answer = selected == null
+                      final answer = question.isDiscursive
+                          ? 'Resposta textual não registrada nesta versão'
+                          : selected == null
                           ? 'Em branco'
                           : question.options[selected];
-                      final key = question.correctIndex == null
+                      final key = question.isDiscursive
+                          ? question.expectedAnswer ??
+                                'Resposta esperada indisponível'
+                          : question.correctIndex == null
                           ? 'Gabarito indisponível'
                           : question.options[question.correctIndex!];
-                      final status = isCorrect
+                      final status = question.isDiscursive
+                          ? 'Discursiva · sem correção automática'
+                          : isCorrect
                           ? 'Correta'
                           : isWrong
                           ? 'Errada'
@@ -134,10 +141,16 @@ class _ReviewPageState extends State<ReviewPage> {
                               Row(
                                 children: [
                                   Icon(
-                                    isCorrect
+                                    question.isDiscursive
+                                        ? Icons.subject_rounded
+                                        : isCorrect
                                         ? Icons.check_circle_rounded
                                         : Icons.error_outline_rounded,
-                                    color: isCorrect
+                                    color: question.isDiscursive
+                                        ? Theme.of(context)
+                                              .colorScheme
+                                              .secondary
+                                        : isCorrect
                                         ? EmeraldColors.primary
                                         : Theme.of(context).colorScheme.error,
                                   ),
@@ -174,10 +187,27 @@ class _ReviewPageState extends State<ReviewPage> {
                               ),
                               if (!isCorrect)
                                 _Answer(
-                                  label: 'Gabarito',
+                                  label: question.isDiscursive
+                                      ? 'Resposta esperada'
+                                      : 'Gabarito',
                                   value: key,
                                   question: question,
                                   optionIndex: question.correctIndex,
+                                ),
+                              if (question.rubric?.trim().isNotEmpty == true)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 8),
+                                  child: Text(
+                                    'Critérios de correção: ${question.rubric}',
+                                  ),
+                                ),
+                              if (question.explanation?.trim().isNotEmpty ==
+                                  true)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 8),
+                                  child: Text(
+                                    'Explicação: ${question.explanation}',
+                                  ),
                                 ),
                             ],
                           ),

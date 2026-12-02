@@ -52,6 +52,7 @@ void main() {
                   'question_id': 'q1',
                   'correct_index': 1,
                   'selected_index': 1,
+                  'question_type': 'objective',
                   'marked_for_review': false,
                 },
               ],
@@ -70,6 +71,85 @@ void main() {
       expect(result.correct, 1);
       expect(result.answers, {'q1': 1});
       expect(result.markedForReview, isEmpty);
+    },
+  );
+
+  test(
+    'discursive review accepts a null key and keeps post-submit guidance',
+    () async {
+      final client = SupabaseClient(
+        'https://example.test',
+        'public-key',
+        httpClient: MockClient(
+          (request) async => http.Response(
+            jsonEncode({
+              'total': 0,
+              'correct': 0,
+              'exam_version_id': 'version-discursive',
+              'review': [
+                {
+                  'question_id': 'q-discursive',
+                  'correct_index': null,
+                  'selected_index': null,
+                  'question_type': 'discursive',
+                  'explanation': 'Contexto após entrega.',
+                  'expected_answer': 'Resposta modelo.',
+                  'rubric': 'Citar dois elementos.',
+                  'marked_for_review': false,
+                },
+              ],
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+            request: request,
+          ),
+        ),
+      );
+      addTearDown(client.dispose);
+      const exam = Exam(
+        id: 'exam-discursive',
+        category: 'Geral',
+        title: 'Prova discursiva',
+        description: '',
+        author: 'Fonte',
+        durationMinutes: 30,
+        attempts: 0,
+        currentVersionId: 'version-discursive',
+        questions: [
+          Question(
+            id: 'q-discursive',
+            topic: 'História',
+            statement: 'Explique a relação entre os eventos.',
+            options: [],
+            type: QuestionType.discursive,
+          ),
+        ],
+      );
+
+      final result =
+          await AttemptRepository(
+            client: client,
+            isAuthenticated: () => true,
+          ).submit(
+            AttemptSubmission(
+              clientAttemptId: '22222222-2222-4222-8222-222222222222',
+              exam: exam,
+              answers: const {},
+              markedForReview: const {},
+              durationSeconds: 30,
+              finishedAt: DateTime.utc(2026, 12, 2),
+            ),
+          );
+
+      expect(result.examVersionId, 'version-discursive');
+      expect(result.correctableCount, 0);
+      expect(result.exam.questions.single.isDiscursive, isTrue);
+      expect(result.exam.questions.single.expectedAnswer, 'Resposta modelo.');
+      expect(result.exam.questions.single.rubric, 'Citar dois elementos.');
+      expect(
+        result.exam.questions.single.explanation,
+        'Contexto após entrega.',
+      );
     },
   );
 

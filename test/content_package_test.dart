@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prova_social/core/backend/content_package_service.dart';
 
@@ -35,5 +38,22 @@ void main() {
     expect((restored['questions'] as List).length, 80);
     expect(package.bytes.length, lessThan(package.uncompressedBytes));
     expect(package.sha256, hasLength(64));
+  });
+
+  test('limita descompressão mesmo com tamanho gzip adulterado', () {
+    final compressed = Uint8List.fromList(
+      GZipEncoder().encode(List<int>.filled(256 * 1024, 0)),
+    );
+    // GZIP ISIZE is only a hint; never trust it as the actual output bound.
+    compressed[compressed.length - 4] = 1;
+    compressed[compressed.length - 3] = 0;
+    compressed[compressed.length - 2] = 0;
+    compressed[compressed.length - 1] = 0;
+
+    expect(
+      () =>
+          ContentPackageService().open(compressed, maxUncompressedBytes: 1024),
+      throwsFormatException,
+    );
   });
 }

@@ -1,15 +1,68 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prova_social/core/startup/startup_gate.dart';
 import 'package:prova_social/core/backend/supabase_config.dart';
 import 'package:prova_social/core/theme/app_theme.dart';
+import 'package:prova_social/core/update/github_release_service.dart';
 import 'package:prova_social/core/update/update_gate.dart';
 import 'package:prova_social/core/widgets/brand.dart';
 import 'package:prova_social/core/widgets/emerald_backdrop.dart';
 
+class _CountingReleaseService extends GithubReleaseService {
+  int calls = 0;
+
+  @override
+  Future<ReleaseInfo?> findUpdate() async {
+    calls++;
+    return null;
+  }
+}
+
 void main() {
+  testWidgets('update checks are skipped on iOS', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    try {
+      final service = _CountingReleaseService();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: UpdateGate(
+            releaseService: service,
+            child: const Text('Pronto'),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(service.calls, 0);
+      await tester.pumpWidget(const SizedBox());
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('update checks run on Android', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    try {
+      final service = _CountingReleaseService();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: UpdateGate(
+            releaseService: service,
+            child: const Text('Pronto'),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(service.calls, 1);
+      await tester.pumpWidget(const SizedBox());
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   testWidgets('the initial screen keeps the brand backdrop, not a light box', (
     tester,
   ) async {

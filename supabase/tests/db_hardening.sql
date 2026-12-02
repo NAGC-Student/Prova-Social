@@ -32,6 +32,27 @@ begin
     raise exception 'discursive answer correctness must allow NULL';
   end if;
 
+  if not has_column_privilege(
+       'anon', 'public.questions', 'question_type', 'SELECT'
+     )
+     or not has_column_privilege(
+       'authenticated', 'public.questions', 'question_type', 'SELECT'
+     )
+     or has_column_privilege(
+       'anon', 'public.questions', 'expected_answer', 'SELECT'
+     )
+     or has_column_privilege(
+       'authenticated', 'public.questions', 'expected_answer', 'SELECT'
+     )
+     or has_column_privilege(
+       'anon', 'public.questions', 'rubric', 'SELECT'
+     )
+     or has_column_privilege(
+       'authenticated', 'public.questions', 'rubric', 'SELECT'
+     ) then
+    raise exception 'public question type access leaked private grading fields';
+  end if;
+
   if to_regclass('public.attempt_answers_attempt_question_uidx') is not null
      or to_regclass('public.attempt_answers_attempt_idx') is not null
      or to_regclass('public.exam_versions_exam_id_idx') is not null
