@@ -7,7 +7,7 @@ nivel: {correcao: 3, testes: 3, acoplamento: 3, clareza: 4, seguranca: 4, robust
 fonte_codigo: [lib/main.dart, lib/app.dart, lib/core/startup/, lib/core/update/, lib/core/backend/supabase_config.dart, test/ux/startup_test.dart]
 sha: 05a8fc1aab92d43f58ad7da8b24e710f9874d281
 confianca: alta
-atualizado: 2026-11-04
+atualizado: 2026-12-02
 ---
 
 # Núcleo, inicialização, backend e atualizações
@@ -16,8 +16,8 @@ atualizado: 2026-11-04
 
 O núcleo é pequeno, legível e faz o essencial: valida a configuração pública do
 Supabase, inicializa o cliente, mostra uma splash com a marca e a animação do
-anel, respeita redução de movimento e verifica releases do GitHub apenas fora da
-Web. A base é boa, mas o ciclo de inicialização não tem timeout nem modo
+anel, respeita redução de movimento e verifica releases do GitHub somente no
+Android. A base é boa, mas o ciclo de inicialização não tem timeout nem modo
 degradado, a atualização é um modal bloqueante sem opção de ignorar versão e o
 tema claro existe no código sem ser alcançável. Classificação: **EVOLUIR**.
 
@@ -32,8 +32,10 @@ tema claro existe no código sem ser alcançável. Classificação: **EVOLUIR**.
   `test/github_release_service_test.dart` e `test/supabase_config_test.dart`.
 - Inspeção de `android/app/src/main/AndroidManifest.xml`, `pubspec.yaml` e do
   workflow de CI para conferir versão, orientação e canais de distribuição.
-- Não foi executado build em aparelho, não foi aberta a API do GitHub em tempo
-  real e não foi medido tempo de inicialização. A análise é estática.
+- A auditoria original foi estática. Em 2026-12-01, o app abriu no AVD e o APK
+  debug foi compilado; o novo teste de plataforma foi validado por widget test.
+  Não foi aberta a API do GitHub em tempo real nem medido o tempo de
+  inicialização.
 
 ## O que faz de fato
 
@@ -49,7 +51,7 @@ tema claro existe no código sem ser alcançável. Classificação: **EVOLUIR**.
 | Redução de movimento | Funcional | `startup_gate.dart:46-55, 107, 156-158`; o anel para e as transições viram zero |
 | Mensagem após espera | Parcial | `startup_gate.dart:40-42` troca o texto após 2 s, mas não há timeout nem mensagem de espera longa |
 | Recuperação de erro | Parcial | `startup_gate.dart:173-196` mostra causa e “Tentar novamente”; o retry recria o future |
-| Verificação de atualização | Funcional | `update_gate.dart:20-27` roda uma vez, após o primeiro frame, somente fora da Web |
+| Verificação de atualização | Funcional | `update_gate.dart` roda uma vez após o primeiro frame e agora consulta releases apenas no Android |
 | Comparação de versão | Parcial | `github_release_service.dart:104-121` compara partes numéricas e ignora sufixo/build |
 | Seleção de APK por ABI | Funcional | `github_release_service.dart:85-102`; fallback para universal |
 | Abertura do download | Parcial | `update_gate.dart:48-54` abre URL externa e ignora o resultado de `launchUrl` |
@@ -104,14 +106,14 @@ pré-releases, então o risco imediato é baixo, mas uma tag como `0.7.6-beta.1`
 seria comparada como `0.7.6` se algum dia viesse por outro caminho. O número de
 build (`+15`) também não participa da decisão.
 
-### Verificação de atualização fora da Web e fora do Android
+### Seleção da plataforma de atualização
 
-`UpdateGate` roda em qualquer plataforma que não seja Web
-(`update_gate.dart:23`). Em iOS, desktop ou Linux, o serviço pode oferecer um
-APK Android porque `_androidAbi()` retorna nulo e o fallback escolhe o APK
-universal (`github_release_service.dart:72-101`). Não há verificação de
-plataforma antes de exibir o diálogo. O produto parece ter alvo Android/Web, mas
-o código não restringe explicitamente.
+**Corrigido em 2026-12-01:** `UpdateGate` consulta releases somente quando a
+plataforma é Android; Web, iOS e desktop não iniciam a busca nem podem receber
+oferta de APK. Testes de widget cobrem iOS (zero chamadas) e Android (uma
+chamada). A seleção de ABI continua com fallback para APK universal em
+`github_release_service.dart:72-101`. O endpoint do GitHub e o diálogo em
+dispositivo ainda não foram testados com uma release real.
 
 ### Rota inicial e ciclo de vida
 

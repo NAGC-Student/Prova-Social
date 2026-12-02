@@ -1,3 +1,5 @@
+> **Plano supersedido (2026-12-01):** pendências úteis foram consolidadas no [Plano Mestre](knowledge-base/00%20-%20Central/Plano%20Mestre.md). Os estados e o SHA deste relatório são históricos; não usar como fila de execução atual.
+
 # Plano Geral de Correção — Prova Social
 
 **Entrega:** Fase 5 — Plano de execução priorizado  

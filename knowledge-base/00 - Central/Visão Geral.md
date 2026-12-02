@@ -7,10 +7,16 @@ nivel: {correcao: 0, testes: 0, acoplamento: 0, clareza: 0, seguranca: 0, robust
 fonte_codigo: []
 sha: 1a2b3c4d5e6f7890abcdef1234567890abcdef12
 confianca: media
-atualizado: 2026-11-11
+atualizado: 2026-12-01
 ---
 
 # Visão Geral
+
+> **Baseline histórica:** os números e o SHA desta nota são da auditoria de
+> 2026-11-11 e não representam o checkout atual. Para estado corrente, use
+> [[Estado Atual]] e
+> [[../09 - Auditoria/Auditoria Geral 2026-11-30|auditoria geral]]. O plano
+> vigente é [[Plano Mestre]].
 
 O Prova Social é uma plataforma de estudo cujo centro é a questão, ligada à
 prova, à procedência, à tentativa e à revisão. A intenção de produto está em

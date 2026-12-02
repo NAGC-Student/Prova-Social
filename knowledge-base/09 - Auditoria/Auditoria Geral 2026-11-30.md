@@ -3,17 +3,19 @@ tipo: auditoria
 area: estado geral e corpus
 status: PARCIAL
 classificacao: BLOQUEADO
-atualizado: 2026-11-30
+atualizado: 2026-12-02
 ---
 
-# Auditoria geral — 2026-11-30 (atualizada em 2026-11-30)
+# Auditoria geral — 2026-11-30 (atualizada em 2026-12-02)
 
 ## Escopo e limites
 
 Fotografia do checkout local em `feat/adrs-2026-11`, com muitas alterações já
 presentes antes desta auditoria. Nenhuma delas foi revertida. Não houve commit,
-push, release, publicação, acesso ao Supabase remoto nem teste em dispositivo.
-As provas e imagens locais do corpus não foram abertas nem alteradas.
+push, release, publicação ou acesso ao Supabase remoto. Em complemento, em
+2026-12-01 foi executado um smoke test no AVD Android e o benchmark sintético
+de OCR; os limites dessa evidência estão registrados abaixo. As provas e
+imagens locais do corpus não foram abertas nem alteradas.
 
 Esta auditoria revalida os gates estáticos disponíveis, o site, os scripts e o
 corpus presente no checkout. Não substitui os walkthroughs de cada fluxo, a
@@ -21,7 +23,7 @@ revisão de licença dos documentos nem as validações remotas e em aparelho.
 
 ## Corpus: versão reproduzível sem PDFs
 
-### Proposta baseada na estrutura existente (não aplicada como decisão)
+### Estratégia de versionamento aplicada nesta rodada
 
 1. Manter no controle de versão apenas código, schemas, catálogo de fontes,
    manifests com IDs estáveis, URLs, SHA-256, proveniência e estado de licença,
@@ -34,18 +36,19 @@ revisão de licença dos documentos nem as validações remotas e em aparelho.
    pode ser versionado depois de autorização/licença explícita; se isso não for
    permitido, registrar apenas o identificador, digest, esquema e localização
    privada autorizada, sem conteúdo ou URL assinada no repositório.
-4. Isolar o projeto do corpus como repositório de código sem dados e fixá-lo no
-   app por um commit imutável, ou absorver seu código no repositório principal.
-   A escolha do limite e a criação do primeiro commit/remote exigem autorização;
-   o `.git` local atual não tem commits nem remote, então não há referência
-   reproduzível a fixar.
+4. Manter o código do corpus dentro do repositório principal, na pasta do vault.
+   O `.git` aninhado encontrado não tinha commits, objetos ou remote; foi
+   removido para que o Git principal consiga versionar os arquivos de fonte,
+   schemas, manifests e fixtures sintéticas normalmente. Os dados brutos e
+   normalizados continuam ignorados.
 
 Esta estratégia preserva a regra de não redistribuir provas e separa
-reprodutibilidade do parser da permissão para compartilhar conteúdo. Neste
-checkout, ela ainda não está implementada: `knowledge-base/Corpus/` continua
-não rastreada no repositório principal, e os 23 vínculos verificáveis do
-validador são metadados, não ground truth nem evidência de qualidade. O único
-ground truth inequívoco disponível para testes é o sintético criado pelo
+reprodutibilidade do parser da permissão para compartilhar conteúdo. Os arquivos
+de código do corpus agora são visíveis ao repositório principal e serão
+versionados junto com as alterações desta rodada. A execução mais recente do validador
+encontrou zero vínculos verificáveis; os 23 vínculos citados em registros
+anteriores são históricos e não ground truth nem evidência de qualidade. O
+único ground truth inequívoco disponível para testes é o sintético criado pelo
 projeto. Não gerar anotações reais nem promover saídas automáticas para
 referência sem autorização.
 
@@ -53,18 +56,20 @@ referência sem autorização.
 
 | Área | Estado | Evidência atual |
 |---|---|---|
-| Compilação/análise Flutter | **Funcional no analyzer** | Revalidação completa: `flutter analyze` terminou sem issues. Isso não substitui os testes de execução nem valida PDFium. |
-| Formatação Dart | **Quebrado** | `qa/run_static.sh` ainda encontra 27 arquivos que `dart format` alteraria; o comando foi somente de verificação e não reformatou esses arquivos. |
+| Compilação/análise Flutter | **Funcional no analyzer** | Revalidação em 2026-12-02: `flutter analyze` terminou sem issues. Isso não substitui os testes de execução nem valida PDFium. |
+| Formatação Dart | **Funcional no gate** | `bash qa/run_static.sh` verificou 173 arquivos, 0 alterações de formatação. O formatter ainda emitiu aviso ao resolver `flutter_lints` no pacote local `packages/paddleocr_android`. |
 | Site | **Funcional no teste automatizado** | Testes Node do site: 12 passaram, 0 falharam. Isso não valida Flutter Web nem navegador visual. |
-| Testes Flutter | **Parcial** | Revalidação: 561 passaram e 4 foram pulados por dependerem de corpus local/opcional. Os testes com PDFium e as verificações de estrutura sintética, VUNESP, ITA e ENEM passaram; a extração real da ESA continua não verificada sem o PDF local. |
-| Testes Python do corpus | **Funcional no sintético** | Em 2026-11-30, a dependência foi limitada a PyMuPDF 1.x; instalação em venv temporário e `pytest -q` passaram (55 testes). O benchmark sintético mede 1,0 após corrigir a associação de assets. Ground truth real continua ausente; não é evidência de qualidade em provas reais. |
-| Catálogo/manifesto do corpus | **Parcial** | 98 linhas de manifesto, 97 PDFs brutos locais, 67 JSON normalizados e 2 arquivos em ground truth. O verificador encontrou 23 provas com vínculo verificável e não reportou erro. |
+| Testes Flutter | **Parcial** | Revalidação em 2026-12-02: 590 testes aprovados e 4 ignorados. Os testes com PDFium e as verificações de estrutura sintética, VUNESP, ITA e ENEM passaram; a extração real da ESA continua não verificada sem o PDF local. |
+| Testes Python do corpus | **Funcional no sintético** | `pytest -q` passou (55 testes), `ruff check .` passou e `ruff format --check .` confirmou 42 arquivos formatados. O benchmark sintético mede 1,0 após corrigir a associação de assets. Ground truth real continua ausente; isso não é evidência de qualidade em provas reais. |
+| Testes da Edge Function Turso | **Funcional em mock** | `node --test supabase/functions/turso-packages/handler.test.mjs`: 10/10; não substitui deploy nem smoke test de Edge real. |
+| Migrations Supabase | **Funcionais no PostgreSQL local** | `scripts/local_db_test.sh` aplicou todas as migrations e passou os testes de RLS, quotas, reservas e concorrência. Nenhuma migration foi aplicada ao Supabase hospedado nesta validação. |
+| Catálogo/manifesto do corpus | **Parcial** | Os dados locais permanecem fora do versionamento. A execução atual do validador encontrou zero vínculos verificáveis; isso não demonstra ausência de documentos locais nem qualidade da extração. |
 | Caminho padrão do corpus | **Corrigido nesta rodada** | O corpus atual está em `knowledge-base/Corpus/prova-social-corpus`; os defaults antigos apontavam para `/home/nikolas/Corpus/prova-social-corpus`, que não existe nesta máquina. `qa/run_incremental_corpus.sh` e o validador agora usam o caminho do checkout. |
 | Integridade do validador | **Corrigido nesta rodada** | JSON normalizado inválido era ignorado silenciosamente. O validador agora retorna erro e o novo teste de regressão passa. |
 | Matriz de dependências | **Corrigido nesta rodada** | O gate encontrou a matriz desatualizada após as alterações de dependências; foi regenerada a partir do `pubspec.lock` atual e `--check` passou. |
-| Repositório do corpus | **Não verificável/reprodutibilidade bloqueada** | Existe um `.git` aninhado sem commits; o repositório principal mostra `knowledge-base/Corpus/` como não rastreado. Assim, a implementação e os dados do corpus não são parte reproduzível do checkout versionado. |
+| Repositório do corpus | **Em integração local** | O `.git` aninhado vazio foi removido após confirmação de que não tinha commits, objetos ou remote. Código e fixtures sintéticas agora são visíveis ao repositório principal; dados brutos/normalizados continuam ignorados. A publicação continua pendente de revisão/autorização. |
 | Supabase/RLS, Auth e deep links em produção | **Não verificável** | Exigiria ambiente remoto e/ou dispositivo; não foi feito acesso remoto nesta auditoria. |
-| Android/APK, Flutter Web e fluxo ponta a ponta | **Não verificado** | Analyzer não tem erros, mas os testes completos não estão verdes; builds e fluxos em dispositivo/navegador não foram executados. Nenhum artefato foi publicado. |
+| Android/APK, Flutter Web e fluxo ponta a ponta | **Parcial** | APK debug compila; app abriu no AVD Pixel 2/API 36; benchmark estrutural OCR sintético executado. Não houve teste físico, Flutter Web visual, fluxo completo nem publicação. |
 
 ### Observação sobre dados do corpus
 
@@ -135,12 +140,47 @@ permite concluir que os documentos locais têm autorização para republicação
     `_linear_items` listava imagens/tabelas antes do texto, causando vínculos
     errados de assets e score sintético 0,915. A ordem dos blocos foi
     preservada; 55 testes passaram e o benchmark sintético retornou 1,0.
+18. Em complemento, o verificador de releases passou a rodar somente no
+    Android, evitando apresentar APK em iOS/desktop. Foram adicionados testes
+    para garantir que iOS não consulta releases e Android consulta uma vez;
+    o cleanup do override de plataforma foi corrigido para ocorrer antes do
+    fim do teste.
+19. O benchmark integrado de OCR foi executado no AVD Pixel 2/API 36 com o PDF
+    sintético de 80 questões: PaddleOCR encontrou 80/80 questões e 400/400
+    alternativas (8.862 ms/página); ML Kit encontrou 80/80 e 371/400
+    (14.468 ms/página, cinco questões incompletas). Ambos preservaram a ordem.
+    Trata-se de uma única execução sintética, não de precisão em prova real.
 
 O provider regex ainda contém um caminho que retorna `null` para evidência,
 portanto a nova API não significa que a fusão regex/ML esteja integrada. As
 correções também não validam o benchmark OCR de corpus real.
 
 ## Verificações executadas
+
+### Complemento Android e atualização — 2026-12-01/02
+
+- `qa/run_ocr_benchmark.sh`: passou no AVD Pixel 2, API 36, x86_64. O relatório
+  local ignorado pelo Git está em `build/qa/ocr-benchmark.json`; tabela e
+  ressalvas em [[../05 - Qualidade/Benchmark de OCR|Benchmark de OCR]].
+- `flutter test test/ux/startup_test.dart test/github_release_service_test.dart`:
+  passou, 10 testes. `flutter analyze` nos dois arquivos alterados: sem issues.
+- `dart format lib/core/update/update_gate.dart test/ux/startup_test.dart`:
+  sem alterações. `git diff --check` nos arquivos Dart tocados: passou.
+- `flutter build apk --debug --no-pub`: passou (70,9 s). O build ainda emite o
+  aviso de que `paddleocr_android` aplica o Kotlin Gradle Plugin legado.
+- O APK foi recompilado com `./tool/flutter_with_supabase.sh build apk --debug
+  --no-pub`, usando configuração local ignorada pelo Git, instalado no AVD e
+  aberto. Onboarding → “Pular” → Home e as cinco abas foram verificadas; sem
+  crash, ANR ou erro Flutter fatal. A Home mostrou estado de erro recuperável
+  do catálogo e retry; o AVD reportou sem conexão, então backend/catálogo não
+  foram validados.
+- Testes locais de armazenamento: `flutter test test/ux/local_exam_test.dart
+  test/content_version_test.dart` passou (23 testes), incluindo round-trip
+  discursivo, hash de tentativa, backup/payload após falha e continuidade da
+  fila depois de uma gravação falhar. `flutter analyze` nos arquivos Dart
+  alterados não encontrou issues.
+- O AVD foi desligado ao final para liberar recursos. Nenhuma publicação foi
+  feita.
 
 - `python3 tool/test_validate_corpus_answer_links.py`: passou (1 teste).
 - `python3 qa/validate_corpus_answer_links.py`: passou; 23 vínculos verificáveis.
@@ -350,3 +390,39 @@ continuam sem solução; as melhorias de UI não alteram essa avaliação.
   também passaram; `dart format` verificou 173 arquivos sem alterações.
 - Entrega real de e-mail, allowlist e callback publicado permanecem sem
   validação. Os commits são locais; não houve push, tag ou publicação.
+
+## Complemento de auditoria — fluxo discursivo — 2026-12-02
+
+- Corrigida a cadeia de discursivas: catálogo, download e prova local preservam
+  `question_type`; downloads não exigem alternativas objetivas; conteúdo
+  discursivo participa da identidade local de tentativa.
+- Pacotes públicos deixam de transportar gabarito, resposta esperada, rubrica e
+  explicação. A revisão desses campos ocorre apenas no resultado da entrega
+  autenticada pelo RPC idempotente de cinco argumentos.
+- A entrega não pontua questão discursiva nem converte `correct_index: null`
+  para inteiro. Resultado e revisão identificam questões sem correção
+  automática; o Focus Mode informa que resposta textual ainda não é registrada.
+- A migration
+  `20261202012326_discursive_attempt_review_and_question_kind.sql` e os testes
+  SQL correspondentes foram validados no banco local; não foram aplicados no
+  Supabase remoto.
+- Suíte Flutter completa: 583 aprovados, 4 ignorados. Testes focados do fluxo
+  discursivo: 28 passaram. `flutter analyze` e `bash qa/run_static.sh` passaram;
+  o gate verificou formatação em 173 arquivos, 0 alterados. Testes do site:
+  12/12. `git diff --check` passou.
+- A suíte Python do corpus foi reexecutada em venv temporário: 55/55 passaram.
+  `qa/validate_corpus_answer_links.py` encontrou zero vínculos verificáveis
+  neste checkout; ground truth real autorizado continua ausente.
+- Limite de produto: respostas discursivas textuais ainda não têm modelo de
+  persistência local/remota e não são aceitas como respostas. Não apresentar
+  essa lacuna como correção automática ou como suporte completo.
+- Revisão de versionamento: `ContentVersion` local inclui tópico e metadados
+  discursivos; o hash criado por `publish_exam` no SQL inclui enunciado,
+  alternativas, índice objetivo e tipo, mas não tópico/explicação/resposta/rubrica.
+  As migrations atuais removem escrita direta de questões após publicação, e
+  não foi identificado fluxo de edição/versionamento posterior. A divergência
+  fica registrada para ser resolvida antes de introduzir revisão de provas; não
+  se alterou o contrato de hash nesta rodada.
+- Nenhum PDF foi inspecionado manualmente, copiado ou alterado nesta
+  continuação. Nenhum acesso remoto, commit, push, tag, release ou publicação
+  foi realizado.

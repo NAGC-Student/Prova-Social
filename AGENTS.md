@@ -501,7 +501,13 @@ Não criar todas cegamente. Antes de migrations, inspecionar o schema existente,
 - Cache local e download sob demanda.
 - Deduplicar imagens por hash.
 - P2P não é requisito da primeira versão funcional: conectividade, disponibilidade e segurança tornam um modelo exclusivamente P2P inadequado.
-- Enquanto não houver R2, usar a infraestrutura realmente configurada; não deixar bindings quebrados ou código fingindo que um bucket existe.
+- Novos pacotes estruturados usam Turso somente por
+  `supabase/functions/turso-packages`; o app nunca recebe `TURSO_AUTH_TOKEN` nem
+  `SUPABASE_SERVICE_ROLE_KEY`. A função valida Auth, autoria, versão, gzip,
+  SHA-256 e limites antes de gravar e usa service role apenas no servidor para
+  registrar metadados.
+- Novos blobs são JSON gzip de até 4 MiB comprimidos e 16 MiB descompactados; PDFs originais nunca entram no Turso. Pacotes legados em Supabase Storage continuam legíveis.
+- Não fazer fallback silencioso para Supabase Storage quando Turso falhar. A disponibilidade do pacote deve ser registrada como falha, mantendo o catálogo relacional como fonte de conteúdo.
 
 ## 15. Offline e sincronização
 

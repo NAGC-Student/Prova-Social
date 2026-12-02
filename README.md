@@ -93,7 +93,7 @@ O aplicativo foi desenvolvido para celular primeiro:
 # Como visitante (sem conta)
 # - Acesse o site ou abra o Flutter Web
 # - Busque por provas públicas
-# - Teste o modo de demonstração
+# - No site oficial, experimente o simulador identificado como demonstração
 
 # Para desenvolvedores
 git clone https://github.com/NAGCODE-Dev/Prova-Social.git
@@ -159,7 +159,7 @@ Listado para que a promessa do produto e o estado real do app não se confundam:
 - **Explicação de questão**: `Question` não tem campo de explicação e a revisão mostra apenas o gabarito. Depende de conteúdo, não só de interface.
 - **Seguir provas, bancas e concursos**: só `topic_follows` (assuntos) é usado pelo app. As tabelas `profile_follows`, `collections` e `collection_exams` têm migration local (`supabase/migrations/202611070001_social_graph.sql`), mas o app ainda não as usa e nenhuma migration desta rodada foi aplicada ao projeto Supabase remoto.
 - **Comunidades**: não há entidade, tela ou consulta de comunidade.
-- **Questões discursivas**: o modelo de questão aceita uma única alternativa correta.
+- **Questões discursivas**: o modelo e o serviço de publicação no código aceitam questões abertas com resposta esperada/rubrica opcionais, sem correção objetiva automática. A migration correspondente existe no repositório; o estado remoto do Supabase não foi verificado nesta rodada.
 - **Importação por imagem ou câmera**: só PDF, JSON e criação manual existem. O OCR recebe página de PDF (`lib/core/import/ocr_service_native.dart`), não arquivo de imagem; não há `image_picker`, pacote `camera` nem permissão `CAMERA`. Fora do escopo por decisão (ADR-0006, alternativa A, 2026-11-07) — implementar exige ADR próprio, prova de conceito sobre foto e benchmark dos motores em aparelho.
 - **Tema claro no app**: não faz parte do app por decisão (ADR-0001). O app é dark-only esmeralda; o site mantém a paleta clara e tem teste próprio de contraste.
 

@@ -1,82 +1,369 @@
 ---
-tipo: area
-area: roadmap
-status: INTENÇÃO
-classificacao: NÃO VERIFICÁVEL
-nivel: {correcao: 0, testes: 0, acoplamento: 0, clareza: 0, seguranca: 0, robustez: 0, aderencia: 0, portabilidade: 0}
-fonte_codigo: []
-sha: 05a8fc1aab92d43f58ad7da8b24e710f9874d281
-confianca: alta
-atualizado: 2026-11-07
+tipo: plano
+area: produto e engenharia
+status: PLANEJAMENTO
+atualizado: 2026-12-02
+fonte_normativa: ../../AGENTS.md
 ---
 
-# Plano Mestre de reconstrução orientada por auditoria
+# Plano Mestre — execução consolidada
 
-Fonte do plano: [[Fontes/Plano de Ação Mestre - fonte original]], fornecido
-pelo responsável. O plano original é referência de execução; suas afirmações
-precisam de evidência. O SHA abaixo é a baseline, não uma afirmação de que o
-plano foi aprovado em todos os detalhes. Ver também [[Roadmap]].
+Este é o **único plano vigente de execução** do Prova Social. O `AGENTS.md`
+define os requisitos; este documento organiza o trabalho por dependências e
+evidências. Auditorias, ADRs e planos antigos são fontes de contexto, não filas
+paralelas de tarefas. Uma fase só muda para concluída quando seu gate tiver
+evidência atual registrada em [[Estado Atual]] ou na nota de auditoria
+correspondente.
 
-## Princípios de execução
+## Como usar este plano
 
-- Um lote pequeno por vez; preservar comportamento e contratos.
-- Testes de caracterização antes de refatorações.
-- Não apagar persistência antiga antes de provar migração e fallback.
-- Nenhum gabarito inferido; separar gabaritos oficiais.
-- Fazer da Fase 1 uma fotografia mensurável antes de arquitetura/código.
-- Código, dados privados e segredos não entram como anexos do vault.
-- Mudanças, commits, pushes, releases e decisões jurídicas dependem de
-  autorização explícita.
+- Executar um lote pequeno e reversível por vez, respeitando as dependências.
+- Antes de cada lote, conferir `git status`, o código e os documentos citados;
+  não sobrescrever mudanças locais.
+- Distinguir capacidade existente, correção implementada, teste automatizado,
+  validação em dispositivo e validação remota. Uma não substitui a outra.
+- Não introduzir requisitos dos rascunhos antigos como decisões. `AGENTS.md` e
+  ADRs aceitos prevalecem; lacuna de produto ou arquitetura deve ser registrada
+  antes de escolher uma solução.
+- Não usar PDFs, saídas de OCR ou respostas sem autorização no produto ou no
+  repositório. Nunca armazenar/redistribuir a prova completa.
+- Não fazer commit, push, tag, release, publicação ou alteração remota sem
+  autorização explícita do responsável.
+- Não declarar qualidade de parser/ML com corpus sintético. Amostra ou
+  ground truth insuficiente significa **inconclusivo**.
 
-## Fases e estado
+## Fotografia inicial desta consolidação
 
-| Fase | Objetivo | Estado em 2026-11-11 |
+Checkout observado em 2026-12-01: branch `feat/adrs-2026-11`, HEAD `ebe0900`,
+quatro commits locais à frente de `origin/feat/adrs-2026-11`. O worktree não
+tem alterações rastreadas; há arquivos e diretórios não rastreados em
+`.agents/skills/`, `knowledge-base/Corpus/` e `skills-lock.json`. Eles foram
+preservados e não fazem parte deste plano documental.
+
+Os quatro commits mais recentes implementam recuperação de senha e reenvio de
+confirmação, avatar com fallback, busca compacta com `ExamListTile`, formatação
+de testes e atualização da auditoria. A
+[nota de auditoria geral](../09%20-%20Auditoria/Auditoria%20Geral%202026-11-30.md)
+registra os limites e os resultados
+relatados. A fotografia inicial não repetiu testes nem validou backend,
+dispositivo, navegador ou publicação; o complemento de 2026-12-01/02 adiciona
+testes direcionados, build Android e benchmark sintético em AVD, sem validar
+backend remoto, aparelho físico, navegador ou publicação.
+
+### Estado conhecido e limites
+
+| Área | Estado inicial para o plano | Evidência/limite |
 |---|---|---|
-| 1. Auditoria e congelamento | Estado real, testes, CI, documentação e licença | **Concluída:** baseline medida, 18 áreas auditadas, 18 notas e síntese global. Licença **decidida em 2026-11-07** (distribuição restrita, todos os direitos reservados — ADR-0007, `LICENSE` na raiz); ground truth autorizado continua pendente de decisão externa. |
-| 2. Obsidian e arquitetura | Vault, fluxos, módulos e ADRs | **Concluída:** vault funcionando, auditoria profunda concluída e 12 ADRs **aceitos em 2026-11-07** ([[../06 - Decisões/ADR/README|índice]]); arquitetura-alvo especificada, implementação em ondas autorizada. |
-| 3. Fundação e confiabilidade | Persistência transacional SQLite, migração gradual e testes | **Não iniciada;** [[../06 - Decisões/ADR/ADR-0004 - Persistência local e durabilidade|ADR-0004]] aceito em 2026-11-07 (estender o port, sem SQLite agora); implementação pendente de tarefa autorizada. |
-| 4. Refatoração modular | Separar responsabilidades preservando API | **Não iniciada;** depende dos contratos de domínio e dos testes de caracterização. |
-| 5. Importação e OCR | Métricas e fixtures autorizadas e transversais | **Parcial (P1.0 concluído):** auditoria profunda concluída e escopo P1.0–P1.3 fechado; benchmark nativo de texto existe, mas ground truth autorizado, OCR nativo e feedback remoto não foram validados; câmera saiu do escopo por decisão (ADR-0006). UI sem porcentagem implementada (P0-1). |
-| 6. Modelo de questões e publicação | Tipos, questões sem gabarito e tópico preservado | **Concluído (código):** objetiva/discursiva (`question_type`), `exam_versions`, `expected_answer`, `rubric`, `canonical_url`, `source`, `version`, `content_hash` (migration `20261110220000`); `allowOpenEnded: true` permite publicação de discursivas; `topic` preservado no payload. Pendente de aplicação no banco remoto. |
-| 7. Versionamento de conteúdo | Tentativa vinculada à versão resolvida | **Concluído (código):** `ExamVersion`, `ExamResult.examVersionId`, `answers`/`markedForReview` migrados para `Map<String,int>`/`Set<String>` (questionId). Pendente de aplicação no banco remoto. |
-| 8. Motor de aprendizagem | Revisões determinísticas e evolução | **Parcial:** prática local de erros já está implementada; cobertura sincronizada e histórica requer auditoria. |
-| 9. Observabilidade | Medidas agregadas sem conteúdo sensível | **Pendente;** nenhum plano de telemetria aprovado. |
+| Auth | Implementada em parte; validação externa pendente | Recuperação, reenvio e callbacks de erro estão no código e têm testes. Entrega real de e-mail, allowlist, redirect e callback Android/Web continuam não verificados. |
+| Navegação e interface de prova | Componentes e fluxos existem; cobertura de ponta a ponta incompleta | `NavigationBar`/`NavigationRail`, timer ocultável, revisão da entrega e estados de tentativa estão no código. Não inferir validação manual em aparelho. |
+| Tentativas/offline | Parcial | Persistência local e retomada têm implementação/testes; conflito, crash e entrega real com falha de rede ainda precisam de validação integrada. |
+| Importação visual | Parcial | Visual Document Engine, assembler e testes sintéticos existem. Benchmark Android no AVD: PaddleOCR 80/80 questões e 400/400 alternativas; ML Kit 80/80 e 371/400. Não equivale ao critério de 80 questões em prova real autorizada com ordem, alternativas, imagens e revisão humana. |
+| Evidência de banca/ML | Contratos e componentes locais presentes; sistema não comprovado | Classificador linear, janela de entrada, contratos de fusão e testes estão no código. Provider regex ainda tem caminho sem evidência; corpus/labels autorizados, calibração e benchmark conclusivo faltam. |
+| Corpus | Bloqueio de reprodutibilidade e licença | `knowledge-base/Corpus/` está não rastreado e contém material local; não presumir autorização. Não mover, versionar ou publicar documentos como parte de uma tarefa técnica comum. |
+| Backend/RLS | Parcial/não verificável remotamente | Migrations e testes locais existem; estado remoto e políticas aplicadas não foram confirmados nesta rodada documental. |
+| Acessibilidade/UI | Parcial | Testes de contraste cobrem tokens declarados; leitor de tela, ordem de foco, composição de alpha e verificação física de hit targets permanecem limites. App dark-only pelo ADR-0001. |
+| CI e qualidade | Resultados recentes favoráveis com pendências de escopo | Auditoria relata analyzer, QA estático e suíte Flutter recentes aprovados, com pulos e limites descritos. Revalidar antes de declarar um gate concluído para uma mudança futura. |
+| Web, APK e release | Não verificado em produção | Sem validação atual de build publicado, instalação, callback real ou deploy. Nenhuma release foi criada. |
 
-## Sequência recomendada após a auditoria
+## Sequência única de execução
 
-1. **Lote 0 — destravar a esteira:** formatar ou retirar os probes da suíte,
-   remover caminhos absolutos, ligar testes do site e conferir `main` verde.
-2. **Lote 1 — fonte única e decisões:** corrigir a numeração do `AGENTS.md`,
-   versionar o vault, marcar documentos históricos e decidir a licença do app
-   (ADR-0007). Os 12 ADRs de identidade, domínio, persistência e distribuição
-   foram **aceitos em 2026-11-07**.
-3. **Lote 2 — contratos de domínio, publicação e backend:** objetiva/discursiva,
-   gabarito, versão, tema/procedência, RLS social e `publish_exam`.
-4. **Lote 3 — tentativa, Focus e offline:** teste ponta a ponta, timer, revisão,
-   retomada após crash e conflito.
-5. **Lote 4 — importação e OCR:** P1.1–P1.3, timeout/health check do Paddle,
-   benchmark com ground truth (UI sem porcentagem e discursivas já feitas).
-6. **Lote 5 — identidade e componentes:** paleta única, Inter, `ExamListTile`
-   (já implementado), breakpoints, goldens, contraste e alvo de 48 px.
-7. **Lote 6 — distribuição e supply chain:** APK universal, checksums, SBOM,
-   site por ABI, tag/changelog, CSP e orçamento de tamanho.
-8. **Lotes 7 e 8 — social e observabilidade:** comunidades, denúncia, moderação,
-   RLS e métricas de performance sem conteúdo sensível.
+### Lote 0 — Baseline confiável e rastreabilidade
 
-A ordem completa, com pré-condições e critérios de saída, está em
-[[../09 - Auditoria/Síntese da Refatoração|Síntese da Refatoração]].
+**Objetivo:** partir de uma fotografia reproduzível, sem confundir commits
+recentes, documentos antigos e estado remoto.
 
-## Critérios de parada por tarefa
+1. Confirmar branch, HEAD, estado do worktree e arquivos não rastreados antes de
+   cada mudança; preservar o corpus e a skill local.
+2. Reconciliar números e datas divergentes nas notas antigas usando o estado
+   atual do checkout. Registrar comandos, contagens, pulos e limitações na
+   auditoria, sem reescrever `docs/historico/`.
+3. Manter uma tabela por requisito com estado separado: código, teste
+   automatizado, dispositivo/navegador e backend remoto.
+4. Confirmar que os gates usados pelo CI cobrem formatação, análise, testes
+   Flutter, SQL permitido e testes do site; resolver divergência entre a
+   verificação global e o gate estático antes de usar “verde” como critério.
 
-- Analyzer e testes necessários passam; formatação não pode ser contornada.
-- Nenhuma resposta se perde em modo offline nem é enviada duas vezes.
-- RLS e separação de gabaritos permanecem.
-- Reversão e dependências documentadas.
-- Sem segredos, conteúdo privado ou decisões não aprovadas no log/vault.
+**Saída:** baseline datada, reproduzível e sem afirmação de validação que não
+tenha sido executada. Não requer alterar código de produto.
 
-## Links
+### Lote 1 — Tentativa, retomada, entrega e Focus Mode
 
-- [Diretrizes de produto e desenvolvimento](../../AGENTS.md)
-- [[Estado Atual]]
-- [[../09 - Auditoria/Síntese da Refatoração|Síntese da Refatoração]]
-- [[../09 - Auditoria/Hipóteses|Hipóteses a confirmar]]
+**Dependências:** contratos atuais de tentativa e decisões aceitas nos ADRs.
+
+1. Caracterizar respostas locais por `questionId`, persistência imediata,
+   retomada do ponto salvo, versões de conteúdo e preservação ao fechar/retomar.
+   Manter o port e a persistência aprovados no ADR-0004; não introduzir SQLite
+   sem nova decisão.
+2. Cobrir falha de processo/rede, fila de sincronização, repetição idempotente,
+   troca de sessão e conflito. Não descartar tentativa pendente nem duplicar
+   entrega.
+3. Completar testes comportamentais de seleção de alternativa, navegação
+   anterior/próxima/direta, marcação para revisão, timer total e por questão,
+   ocultar/revelar, modal contextual e confirmação explícita de finalização.
+4. Manter feedback de seleção no primeiro frame; respeitar redução de
+   movimento sem remover o estado visual; estados não dependem só de cor.
+5. Criar cobertura de integração do caminho crítico
+   **importar → revisar → publicar → resolver → finalizar → retomar** com
+   conteúdo sintético criado pelo projeto.
+6. Manter a lacuna discursiva explícita: hoje o app não captura nem persiste
+   resposta textual. Definir o modelo local/remoto e a revisão humana antes de
+   declarar suporte a resolução discursiva; não pontuar automaticamente.
+
+**Gate:** respostas sobrevivem a retomada e falha temporária; entrega é
+idempotente; nenhum fluxo finaliza ou apaga dados sem ação explícita; testes
+nomeados cobrem os contratos críticos. Falhas de rede e lifecycle nativo que
+dependem de dispositivo ficam identificadas como validação separada.
+
+### Lote 2 — Importação fiel, revisão humana e proveniência
+
+**Dependências:** corpus permitido e referência estrutural verificável. ADR-0006
+mantém câmera/imagem fora do escopo atual; ADR-0007 regula licença e fixtures.
+
+1. Preservar extração por página, coordenadas/blocos quando disponíveis,
+   ordem, continuidade, fórmulas e imagens; usar caminho visual quando a
+   evidência estrutural exigir, sem substituir indiscriminadamente o parser
+   textual.
+2. Revisar a integração do Visual Document Engine ao fluxo real: roteamento,
+   limites de memória/isolates, referências a assets, estados de incerteza e
+   revisão humana. Não armazenar nem redistribuir PDF original.
+3. Tornar falhas de ingestão explícitas: tipo real, tamanho/páginas, corrupção,
+   cancelamento, timeout, limpeza de temporários e retry. Medir a disponibilidade
+   e o lifecycle do OCR por plataforma antes de otimizar ou remover um motor.
+4. Validar estrutura, não apenas contagem: quantidade, ordem, enunciado,
+   alternativas, questões discursivas, gabarito oficial/ausente, imagens,
+   continuidade e instruções que não podem virar questão.
+5. Sinalizar incerteza por campo e exigir confirmação humana antes da
+   publicação. Nunca inferir gabarito nem apresentar confiança numérica sem
+   calibração comprovada.
+6. Obter autorização e congelar um conjunto real de avaliação de 80 questões
+   com gabarito estrutural adjudicado. Até isso ocorrer, resultados sintéticos
+   demonstram somente comportamento de teste, não acurácia real.
+7. Resolver a fronteira reproduzível do corpus sem incluir provas completas:
+   código, schema, manifest com ID/hash/proveniência/licença e fixtures
+   sintéticas podem ser rastreados; PDFs ficam em armazenamento local
+   autorizado. Não incorporar o `.git` aninhado nem publicar sem aprovação.
+
+**Gate:** importação reproduzível e revisável no corpus permitido; critérios de
+fidelidade medidos com numerador/denominador; conteúdo de origem rastreável;
+nenhuma redistribuição de PDF. Sem ground truth real autorizado, declarar
+explicitamente “inconclusivo”.
+
+### Lote 3 — Metadados de banca: evidência, ML local e recursos
+
+**Dependência:** Lote 2 para proveniência, split de avaliação e baseline de
+importação. O classificador nunca pode alterar a reconstrução de questões.
+
+1. Fechar o caminho regex/provider atualmente incompleto e integrar
+   `RegexEvidence`, `MLEvidence` e `BancaDecision` pelas regras puras de fusão
+   existentes. Evidência fraca ou conflito conduz a revisão; falha de ML não
+   interrompe a importação.
+2. Permitir aceitação automática por ML somente com modelo/registry compatíveis,
+   classe calibrada e limites/margens selecionados em validação independente.
+   Sem evidência suficiente, abster-se; não criar classe `unknown` artificial.
+3. Usar fonte canônica declarada, labels confirmados, identificação por
+   `source_group_id` e split por prova/grupo. Derivados da mesma prova não podem
+   vazar entre treino, calibração, validação, teste e OOD.
+4. Congelar normalização Unicode e janela de entrada compartilhando golden
+   cases Python/Dart. Ajustar N e thresholds só com treino/validação; nunca com
+   teste final.
+5. Reportar separadamente classificador, política de decisão e fidelidade do
+   importador. Informar numeradores, denominadores e intervalos; corpus
+   insuficiente resulta em `inconclusive`, sem relaxar gates.
+6. Antes de otimizar, medir baseline de recursos no dispositivo e workloads
+   representativos. Comparar cold/warm e ML/regex no mesmo workload. PSS,
+   throughput, latência e tamanho são medições distintas; fidelidade não pode
+   ser sacrificada por desempenho.
+7. Escolher Dart/ONNX e lifecycle nativo com base em evidência, sem criar pool
+   preventivo. Definir lazy-load único, timeout, cancelamento por requisição,
+   fallback regex e descarte seguro de buffers.
+
+**Gate:** decisão reproduzível e auditável; nenhum falso senso de probabilidade;
+importação continua via regex quando ML falha; paridade e métricas suficientes
+demonstradas antes de qualquer aceitação automática em produção.
+
+### Lote 4 — Auth, visitante e rotas externas
+
+**Estado inicial:** recuperação e reenvio já foram implementados localmente;
+redirect/callback e comportamento publicado permanecem sem validação externa.
+
+1. Preservar navegação visitante e retorno à intenção após login em ação
+   persistente/social.
+2. Exercitar e-mail/senha, confirmação, recuperação e OAuth com app aberto e
+   fechado; cobrir links inválidos/expirados, troca de conta e sessão existente.
+3. Confirmar configuração Supabase, allowlist, Android URI e domínio oficial
+   Web. Nunca aceitar `localhost` como destino de produção.
+4. Separar teste de código de confirmação de entrega de e-mail e configuração
+   remota; não declarar o circuito externo validado sem execução autorizada.
+
+**Gate:** cada callback retoma no destino correto em plataforma suportada, erros
+são compreensíveis e nenhum segredo privilegiado entra no cliente. Caso falte
+ambiente remoto/dispositivo, deixar pendência explícita e evidência necessária.
+
+### Lote 5 — Catálogo, busca, biblioteca, perfil e acessibilidade
+
+**Dependências:** dados reais e estados de carregamento/erro definidos.
+
+1. Verificar cada lista contra `ExamListTile`, mantendo componentes diferentes
+   quando ações ou semântica realmente diferirem; não converter por semelhança
+   visual apenas.
+2. Confirmar cinco destinos no mobile (Início, Explorar, Publicar, Biblioteca,
+   Perfil) e o modelo equivalente com `NavigationRail` no desktop. Preservar
+   instâncias/estado das telas ao alternar destinos e breakpoints.
+3. Conferir hierarquia da Home conforme `AGENTS.md`: busca, continuar,
+   recomendações reais, assuntos seguidos, recentes e estado vazio. Distinguir
+   carregamento, erro, desconexão, sem resultados e filtros sem correspondência.
+4. Cobrir busca concorrente: resposta antiga não pode substituir o resultado
+   da consulta atual; consulta e filtros permanecem após erro quando possível.
+5. Conferir avatar com fallback, perfil visitante, estados locais e ações que
+   têm destino real. Preservar o que já foi corrigido nos commits recentes.
+6. Conferir hierarquia do resultado usando somente métricas reais, separar
+   erradas de brancas e revisar/hierarquizar ações posteriores. Remover da tela
+   pública qualquer ação de depuração como “Copiar resultado JSON”.
+7. Conferir áreas interativas efetivas (alvo aproximado de 48×48 dp), ordem e
+   rótulos semânticos, text scaling, overflow e redução de movimento. Não usar
+   só dimensões declaradas como prova de hit testing.
+8. Verificar seleção imediata e animação no primeiro frame; com movimento
+   reduzido, retirar a transição mas manter o feedback estático. Validar estados
+   do timer na árvore semântica sem expor o valor oculto.
+9. Medir contraste dos pares de tokens declarados conforme o teste existente;
+   manter registrado que alpha, imagens, gradientes e pixels renderizados não
+   estão cobertos. App é dark-only (ADR-0001); site claro é validado
+   separadamente.
+10. Fazer revisão mobile pequeno e desktop, com TalkBack/VoiceOver e leitor de
+   tela quando houver dispositivo disponível. A validação automatizada não
+   substitui essa camada manual.
+11. Depois dos fluxos e testes caracterizados, considerar extrações pequenas de
+    componentes grandes (Home, publicação, Focus Mode e resultado), um fluxo
+    por vez. Aplicar o critério de prontidão para refatoração global; não fazer
+    reescrita big-bang nem extrair só para reduzir contagem de linhas.
+
+**Gate:** conteúdo real e estados honestos; navegação não perde estado; controles
+e mensagens acessíveis comprovados por testes apropriados e limites manuais
+registrados. Não afirmar conformidade WCAG integral pelo teste de tokens.
+
+### Lote 6 — Backend, RLS, dados sociais e moderação
+
+**Dependências:** schema atual inspecionado e intenção de produto/privacidade
+registrada. Não criar todas as entidades mínimas do `AGENTS.md` cegamente.
+
+1. Executar testes locais de schema/RLS para leitura e escrita entre usuários,
+   gabaritos privados, tentativas, bookmarks, comentários, denúncias e Storage
+   que existam no schema atual.
+2. Confirmar migrations, grants, RPCs e idempotência contra o estado local; não
+   reaplicar migration remota indiscriminadamente.
+3. Fazer smoke remoto somente em projeto/ambiente autorizado, após inspeção,
+   com rollback e registro do resultado. Dados privados não entram em logs.
+4. Só então avançar discussão por questão, comunidades sugeridas, ciclo de vida,
+   denúncia, moderação e rate limiting conforme ADR-0010. Comunidades inativas
+   ficam pesquisáveis/somente leitura e podem reabrir; não apagar
+   automaticamente.
+5. Antes de permitir edição/revisão de provas publicadas, definir os campos
+   semânticos cobertos pelo hash SQL e pelo identificador local; adicionar
+   testes de mudança em `topic`, `explanation`, `expected_answer` e `rubric`.
+   Não presumir que os hashes precisam ser byte a byte iguais.
+
+**Gate:** políticas testadas localmente; diferença entre estado local e remoto
+conhecida; ações sociais não expõem dados privados; comunidades não precedem
+contrato de moderação e identidade.
+
+### Lote 7 — Distribuição, manutenção e observabilidade
+
+**Dependências:** gates de produto acima e configuração real do provedor.
+
+1. Alinhar CI/CD exclusivamente ao GitHub Actions; manter build Web e APKs
+   reproduzíveis sem publicar automaticamente site ou release fora de condição
+   prevista.
+2. Auditar marca Flutter, ícone Android, manifest/PWA, favicon e ativos Flutter
+   Web: registrar caminho, origem, gerador e resultado. Corrigir apenas após
+   identificar fonte oficial; não substituir ativos por aproximação visual.
+3. Validar APK universal e por ABI, checksums, SemVer, changelog e tamanho por
+   artefato. Decisão de OCR/tamanho depende do benchmark, não de estimativa.
+4. Testar instalação e atualização com release candidata; publicação exige
+   autorização explícita.
+5. Adicionar observabilidade apenas com decisão de privacidade: agregados sem
+   texto de prova, resposta, token ou conteúdo pessoal; consentimento e retenção
+   definidos antes de telemetria remota.
+
+**Gate:** artefatos verificáveis, procedimento de rollback e publicação
+autorizada; nenhuma telemetria captura conteúdo sensível.
+
+## Itens explicitamente fora do plano atual
+
+- Entrada por câmera/imagem: adiada pelo ADR-0006. Reabrir somente com decisão
+  de produto, fluxo de extração próprio e revisão de licença.
+- Aba para enviar/pesquisar imagens públicas: depende de autoria, licença e URL
+  de origem (ADR-0007); galeria atual é somente leitura.
+- Reescrita integral do app, adoção de React/Astryx ou abstração de ML genérica:
+  sem decisão aprovada; não faz parte deste roadmap.
+- IA paga para função estrutural, inferência automática de gabarito, conteúdo
+  demonstrativo confundido com real e publicação automática: incompatíveis com
+  os princípios do produto.
+- Rebaixar gates de fidelidade/acessibilidade para atingir tamanho ou velocidade.
+
+## Fontes consolidadas e destino
+
+| Fonte | Destino nesta versão |
+|---|---|
+| `.kilo/plans/1794430768755-visual-document-engine-plan.md` | Incorporado ao Lote 2; decisões de preservação visual e revisão mantidas como critérios, implementação existente precisa ser revalidada. |
+| `.kilo/plans/1794442218636-auditoria-ui-ux.md` | Achados convertidos em verificações do Lote 5; observações de código e linhas são históricas e não são status atual. |
+| `.kilo/plans/1794499128782-local-ml-implementation-plan.md` | Contratos de proveniência, calibração, fusão, paridade, fallback, avaliação e recursos incorporados ao Lote 3; repetições e placeholders foram descartados. |
+| `.kilo/plans/1794585514304-ux-animation-principles-plan.md` | Requisitos de navegação, feedback, hit testing, estados, timer, revisão e rastreabilidade distribuídos nos Lotes 1 e 5. Sugestões não aprovadas não viram decisão. |
+| `.kilo/plans/1794601000000-plano-autoquestionante-uiux.md` | Método de evidência, gates, superfícies, acessibilidade, web e documentação incorporado aos Lotes 0, 5 e 7; perguntas ao responsável não são bloqueios automáticos quando o `AGENTS.md`/ADR já decide. |
+| `knowledge-base/00 - Central/Fontes/Plano de Ação Mestre - fonte original.md` | Preservado como fonte original histórica; seus fatos e números não são atuais sem revalidação. |
+| `AUDITORIA_PLANO_CORRECAO.md`, `docs/ROADMAP_EXECUCAO.md` e notas centrais antigas | Conteúdo e pendências úteis absorvidos; datas, estados e diretivas conflitantes ficam superados por esta sequência e pela auditoria atual. |
+
+As fontes antigas são mantidas como histórico e rastreabilidade; não são filas
+de execução independentes. O [Roadmap](Roadmap.md) aponta somente para este
+plano. As notas de [auditoria geral](../09%20-%20Auditoria/Auditoria%20Geral%202026-11-30.md) e
+[[../05 - Qualidade/Validação Atual|validação]] continuam sendo registro de
+evidências, não planos alternativos.
+
+## Registro de execução
+
+Atualizar uma fase somente após trabalho efetivo. Registrar data, escopo,
+arquivos, comandos executados, resultados, pulos, limites e pendências reais.
+Não marcar um gate concluído com base na existência de código, em teste não
+executado ou em relatório histórico.
+
+### Triagem de itens simples — 2026-12-01
+
+- Corrigido o README: o simulador do site agora é identificado como demonstração;
+  a seção de escopo não afirma mais que discursivas são impossíveis, e informa
+  que o estado remoto da migration não foi verificado.
+- Atualizada a nota de importação para refletir o suporte local a discursivas,
+  fila de feedback apenas local, valores `fieldConfidence` implementados,
+  ausência de OCR por foto por decisão e falta de ground truth real autorizado.
+- Marcada a seção de estado do scanner em `Fluxo de Entrada e Criação.md` como
+  fotografia histórica de 2026-11-04.
+- Atualizadas as notas centrais de visão geral, navegação/visitante e inventário
+  de telas: snapshots antigos agora apontam para evidências recentes; a nota de
+  navegação registra o que existe e separa callbacks externos não validados.
+- Reconfirmado no código que já existem fallback de avatar, lista compacta de
+  busca, recuperação/reenvio de auth, navegação mobile/desktop, timer ocultável
+  e revisão contextual; não foram reimplementados.
+- Não encontrei outra correção de código que seja ao mesmo tempo pequena,
+  independente de decisão e segura de encerrar sem validação de backend ou
+  dispositivo. Provider regex/ML, ground truth, fluxo offline ponta a ponta,
+  RLS e callbacks publicados permanecem nos lotes maiores.
+- Esta triagem alterou apenas Markdown. Nenhum teste de código foi executado;
+  os resultados antigos permanecem datados na auditoria correspondente.
+
+### Execução de fluxo discursivo — 2026-12-02
+
+- Corrigidos o catálogo/download de questões discursivas, a filtragem de
+  metadados de correção em pacotes públicos e a revisão idempotente após
+  entrega. A UI informa que resposta textual não pode ser registrada nesta
+  versão e não apresenta score automático para essas questões.
+- A migration `20261202012326_discursive_attempt_review_and_question_kind.sql`
+  foi testada no banco local, mas não aplicada remotamente.
+- Evidências: Flutter 583 aprovados/4 ignorados; 28 testes direcionados;
+  `flutter analyze`; `bash qa/run_static.sh` (formatação 173/0 alterações,
+  analyzer, testes de configuração, documentação, validador e site); `pytest`
+  do pacote corpus 55/55; `git diff --check`.
+- Corpus: o validador encontrou 0 vínculos verificáveis. A suíte sintética
+  aprovada não substitui ground truth autorizado. PDFs e saídas locais foram
+  preservados.
+- Pendências: persistência de resposta textual, alinhamento do escopo de hashes
+  antes de editar provas versionadas, validação remota/dispositivo e fronteira
+  reproduzível/licenciada do sub-repositório do corpus.
+- Nenhum commit, push, tag, release ou publicação foi feito.

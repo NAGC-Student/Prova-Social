@@ -7,10 +7,16 @@ nivel: {correcao: 3, testes: 2, acoplamento: 2, clareza: 3, seguranca: 3, robust
 fonte_codigo: [lib/features/, lib/app.dart, lib/core/navigation/, test/]
 sha: 05a8fc1aab92d43f58ad7da8b24e710f9874d281
 confianca: alta
-atualizado: 2026-11-05
+atualizado: 2026-12-01
 ---
 
 # Inventário de telas, navegação e cobertura
+
+> **Baseline histórica:** contagens, caminhos, linhas e cobertura abaixo foram
+> medidos em 2026-11-05 e ficaram desatualizados após mudanças posteriores.
+> Não os use como inventário atual. A auditoria mais recente está em
+> [[../09 - Auditoria/Auditoria Geral 2026-11-30|auditoria geral]] e o plano
+> vigente em [[../00 - Central/Plano Mestre]].
 
 Medido no worktree de 2026-11-05: `flutter test` com **313 aprovados + 1
 ignorado** em 46 arquivos `*_test.dart`. É o mapa do que um app novo precisa

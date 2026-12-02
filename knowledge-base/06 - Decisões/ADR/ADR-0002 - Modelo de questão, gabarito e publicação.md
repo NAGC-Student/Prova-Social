@@ -176,3 +176,19 @@ em duas ondas para reduzir risco:
 - Relacionados: [[ADR-0003 - Versionamento de conteúdo e vínculo da tentativa|ADR-0003]]
   (rubrica e resposta esperada são conteúdo versionável),
   [[../../03 - Domínios/Contratos de Domínio Alvo|Contratos de Domínio Alvo]].
+
+## Atualização de implementação — 2026-12-02
+
+- A migration local `20261202012326_discursive_attempt_review_and_question_kind.sql`
+  fecha a assinatura idempotente de cinco argumentos usada pelo app: preserva
+  `question_type`, ignora discursivas na pontuação e devolve explicação,
+  resposta esperada e rubrica somente na revisão autenticada após a entrega.
+- Catálogo e pacotes públicos não expõem a resposta esperada/rubrica/explicação.
+  A migration e os testes de banco foram executados localmente; o Supabase
+  hospedado permanece sem validação/aplicação nesta rodada.
+- A resposta discursiva textual continua fora do contrato de tentativa: o app
+  não a recebe nem persiste. O Focus Mode informa esse limite; não há correção
+  automática.
+- A migration não substitui nem altera a decisão de schema deste ADR. Antes de
+  adicionar edição/versionamento de provas, revisar a divergência entre os
+  campos do hash SQL de publicação e `ContentVersion` Dart.

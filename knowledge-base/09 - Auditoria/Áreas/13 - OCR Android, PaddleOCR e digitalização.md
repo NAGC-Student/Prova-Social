@@ -7,7 +7,7 @@ nivel: {correcao: 3, testes: 2, acoplamento: 3, clareza: 3, seguranca: 3, robust
 fonte_codigo: [packages/paddleocr_android/, lib/core/import/ocr_service_native.dart, lib/core/import/ocr_router.dart, lib/core/import/pdf_text_extractor.dart, lib/features/publish/publish_page.dart, android/app/build.gradle.kts, .github/workflows/flutter-ci.yml]
 sha: 05a8fc1aab92d43f58ad7da8b24e710f9874d281
 confianca: alta
-atualizado: 2026-11-04
+atualizado: 2026-12-02
 ---
 
 # OCR Android, PaddleOCR e digitalização
@@ -54,9 +54,10 @@ saúde, limites de execução e uma camada de qualidade compreensível.
   e `test/local_corpus_benchmark_test.dart`.
 - Leitura do job Android do CI (`.github/workflows/flutter-ci.yml:88-135,
   640-700`).
-- Não foi executado OCR em aparelho físico, emulador ou imagem real; não foi
-  medido tempo, memória, precisão nem tamanho de APK. A análise é estática,
-  complementada pelos testes existentes.
+- Em 2026-12-01, o harness `integration_test/ocr_engine_benchmark_test.dart`
+  executou PaddleOCR e ML Kit no AVD Pixel 2/API 36 usando o PDF sintético de
+  80 questões. Foram medidos tempo por página e estrutura, não acurácia textual
+  em prova real, memória ou tamanho do APK. Nenhum aparelho físico foi testado.
 
 ## O que faz de fato
 
@@ -79,6 +80,7 @@ saúde, limites de execução e uma camada de qualidade compreensível.
 | Liberação do motor ao desanexar | Funcional | `PaddleOcrPlugin.kt:88-101` |
 | Limpeza do arquivo temporário do ML Kit | Funcional | `ocr_service_native.dart:129-171` |
 | Aviso quando nenhum motor encontra texto | Funcional | `pdf_text_extractor.dart:266-291` |
+| Benchmark estrutural no AVD Android | Executado | PaddleOCR 80/80 questões e 400/400 alternativas; ML Kit 80/80 e 371/400; detalhes em [[../../05 - Qualidade/Benchmark de OCR|Benchmark de OCR]] |
 | Timeout e cancelamento | Ausente | nenhum `withTimeout`/cancel token |
 | Teste de saúde do motor | Ausente | `availableEngines` é otimista |
 | Teste nativo do plugin | Ausente | nenhum `src/test` ou `androidTest` |
@@ -505,9 +507,11 @@ com a decisão do produto.
 
 ## O que não foi verificado
 
-- OCR real em aparelho Android, com Paddle e ML Kit.
-- Tempo de cold start, tempo por página e memória em aparelho de entrada.
-- Acurácia do Paddle vs ML Kit no corpus de 80 questões.
+- OCR de uma prova real autorizada em aparelho Android físico.
+- Tempo de cold start e memória em aparelho físico de entrada; o AVD e o tempo
+  por página medido não representam essa condição.
+- Acurácia de caracteres e estrutura em corpus real adjudicado; a comparação
+  atual cobre somente o fixture sintético de 80 questões.
 - Comportamento com modelo ausente, corrompido ou ONNX Runtime incompatível.
 - Comportamento com imagem acima de 20 MB, PDF protegido ou página em branco.
 - Cancelamento (não implementado).

@@ -1,3 +1,5 @@
+> **Fonte histórica consolidada (2026-12-01):** este rascunho não é uma fila de execução vigente. Critérios aproveitados e sequência atual estão em [Plano Mestre](../../knowledge-base/00%20-%20Central/Plano%20Mestre.md), Lote 2. Preserve este arquivo como origem das propostas; valide o código atual antes de usar qualquer evidência abaixo.
+
 # Plano — Visual Document Engine (módulo independente de reconstrução visual)
 
 ## Contexto

@@ -1,4 +1,6 @@
-# Roadmap de execução — atualização 26/09/2026
+# Roadmap de execução — histórico (26/09/2026)
+
+> **Supersedido em 2026-12-01:** a sequência vigente está em [Plano Mestre](../knowledge-base/00%20-%20Central/Plano%20Mestre.md). Este documento permanece como registro histórico; números, tarefas e estados abaixo não descrevem necessariamente o checkout atual.
 
 Consulte [diagnóstico](DIAGNOSTICO_ATUAL.md) e [relatório P0](RELATORIO_P0_20260926.md). O texto histórico abaixo não comprova validação.
 

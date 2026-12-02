@@ -7,10 +7,50 @@ nivel: {correcao: 0, testes: 0, acoplamento: 0, clareza: 0, seguranca: 0, robust
 fonte_codigo: []
 sha: 1a2b3c4d5e6f7890abcdef1234567890abcdef12
 confianca: alta
-atualizado: 2026-11-11
+atualizado: 2026-12-02
 ---
 
 # Progresso da auditoria e preparação
+
+## Revalidação e correção discursiva — 2026-12-02
+
+- Preservado `question_type` em catálogo, download e armazenamento local;
+  pacotes públicos filtram campos de correção.
+- Corrigido o RPC idempotente de cinco argumentos e a revisão pós-entrega:
+  gabarito nulo é aceito para discursivas, não há pontuação automática e a
+  orientação de correção aparece apenas após entrega autenticada.
+- UI e docs deixam explícito que resposta textual ainda não é capturada nem
+  persistida.
+- Evidências atuais: suíte Flutter 583 aprovados/4 ignorados, 28 testes
+  direcionados, `flutter analyze`, `bash qa/run_static.sh`, suíte Python do
+  corpus 55/55 e testes SQL locais aprovados. O validador do corpus encontrou
+  zero vínculos verificáveis.
+- Não houve validação remota, dispositivo/navegador, alteração de PDFs,
+  commit, push, tag ou release. A reprodutibilidade/licença do corpus e o
+  ground truth real continuam pendentes.
+
+> **Atualização 2026-12-01:** o texto histórico abaixo mantém registros da
+> fotografia de 2026-11-11 e não é a fila atual. Os únicos lotes vigentes estão
+> em [[../00 - Central/Plano Mestre]]. A auditoria posterior está em
+> [[../09 - Auditoria/Auditoria Geral 2026-11-30]]. A licença do aplicativo foi
+> decidida no ADR-0007; ground truth autorizado e reprodutibilidade do corpus
+> continuam pendentes. Não interpretar números/estados antigos como atuais.
+
+## Consolidação dos planos — 2026-12-01
+
+- Lidos e consolidados: cinco rascunhos em `.kilo/plans/`, plano original,
+  `AUDITORIA_PLANO_CORRECAO.md`, roadmaps existentes, auditoria geral,
+  validação recente e ADRs relevantes.
+- [[../00 - Central/Plano Mestre]] passa a ser a única sequência vigente;
+  [[../00 - Central/Roadmap]] é apenas índice. Rascunhos foram mantidos como
+  fontes históricas com aviso de supersessão.
+- Este trabalho atualizou somente documentação. Nenhum teste foi executado
+  nesta consolidação; os resultados de QA citados são os registrados na
+  auditoria de 2026-11-30 e complementos de 2026-12-01.
+- Triagem rápida posterior: corrigidos os estados obsoletos de importação no
+  README e nas notas de produto; notas centrais antigas foram marcadas como
+  baseline histórica e ligadas à auditoria recente. O código simples citado na
+  auditoria já estava implementado, então não houve mudança de comportamento.
 
 - **Fase atual:** Fase 2 do Plano Mestre — decisões e arquitetura, após a
   auditoria profunda das 18 áreas e implementação dos lotes P0/P1 (2026-11-10).

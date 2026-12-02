@@ -1,3 +1,5 @@
+> **Fonte histórica consolidada (2026-12-01):** método e verificações aplicáveis foram incorporados ao [Plano Mestre](../../knowledge-base/00%20-%20Central/Plano%20Mestre.md), Lotes 0, 5 e 7. As perguntas e decisões provisórias deste rascunho não são gates nem decisões do responsável. Não executar separadamente.
+
 # Plano Auto-Questionante — Melhoria Integral de UI/UX (Flutter + Flutter Web + Site)
 
 > Status: plano vivo. Data: 2026-12-01. Fonte normativa: `AGENTS.md`.

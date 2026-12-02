@@ -1,13 +1,13 @@
 ---
 tipo: area
 area: persistência e dados
-status: VALIDADO
+status: PARCIAL
 classificacao: REFATORAR
 nivel: {correcao: 4, testes: 3, acoplamento: 2, clareza: 3, seguranca: 4, robustez: 3, aderencia: 2, portabilidade: 4}
 fonte_codigo: [lib/core/backend/, supabase/migrations/, supabase/, scripts/]
 sha: 05a8fc1aab92d43f58ad7da8b24e710f9874d281
 confianca: alta
-atualizado: 2026-11-05
+atualizado: 2026-12-02
 ---
 
 # Inventário de persistência e contratos de dados (medido)
@@ -17,11 +17,11 @@ ficou como inventário de 42 linhas e nunca foi preenchido; esta nota o substitu
 como insumo de engenharia. Não é auditoria de segurança e não afirma nada sobre o
 Supabase remoto.
 
-## 1. As trilhas de SQL e a consolidação de 2026-11-08
+## 1. As trilhas de SQL — baseline de 2026-11-08
 
 | Trilha | Arquivos | Tabelas | Policies | Aplicada por |
 |---|---|---:|---:|---|
-| Migrations versionadas | `supabase/migrations/*.sql` (11) | 17 | 47 | `scripts/local_db_test.sh` |
+| Migrations versionadas | `supabase/migrations/*.sql` (11 na data da baseline) | 17 | 47 | `scripts/local_db_test.sh` |
 | SQL histórico congelado | `docs/historico/sql/*.sql` (3) | — | — | ninguém; só evidência |
 | Testes de banco | `supabase/tests/*.sql` (4) | — | — | aplicados sobre as migrations |
 
@@ -50,34 +50,35 @@ Tabelas que o Dart lê/grava e que agora são criadas por migration:
 Migradas e nunca usadas pelo app: `exam_topics`, `collections`,
 `collection_exams`, `profile_follows`, `comment_votes`.
 
-## 2. O schema atual vs o produto alvo (achado de 2026-11-05)
+## 2. O schema atual vs o produto alvo (revalidado em 2026-12-02)
 
-Lendo as definições, não só os usos:
+Estado descrito pelas migrations locais e pelos testes do banco local. O estado
+do projeto Supabase remoto continua não verificado.
 
 | Necessidade do produto | Estado no schema | Evidência |
 |---|---|---|
-| Questão discursiva (sem alternativas) | **Impossível** | `questions.options` tem `check (jsonb_array_length(options) between 2 and 8)` — `202609210001_core.sql:45-47` |
-| Coluna `format` na questão | **Não existe** | `questions` tem id, exam_id, position, topic, statement, options, created_at (`:39-50`) |
-| Versão do conteúdo resolvido | **Não existe** | nem `exams` nem `questions` têm coluna de versão; `attempts` referencia `exam_id` |
-| Procedência oficial/comunitária | **Já existe** | `exams.source_type check in ('official','community','unverified')` (`:24-25`) — quem joga fora é o app, que grava `'community'` fixo (`exam_publication_service.dart:80`) |
-| Máquina de estados de publicação | **Já existe** | `exams.status in ('draft','processing','published','archived','rejected')` + `is_public` (`:32-34`) — sem correspondente no modelo Dart |
-| Gabarito separado do enunciado | **Já existe** | `private.question_keys` (`:52-55`) com RLS própria |
+| Questão discursiva (sem alternativas) | **Suportada pelas migrations locais** | `question_type = 'discursive'`; publicação não exige `correct_index`; ver `20261110220000_content_versioning_and_discursive.sql` e `20261202012326_discursive_attempt_review_and_question_kind.sql`. |
+| Tipo da questão | **Existe como `question_type`** | Banco distingue `objective`/`discursive`; o parser local usa `QuestionFormat` e o domínio traduz para `QuestionType`. |
+| Versão do conteúdo resolvido | **Parcialmente implementada** | `exam_versions`, `exams.current_version_id` e `attempts.exam_version_id` existem nas migrations; a entrega idempotente grava a versão. Revisão/edição posterior de prova não está disponível. |
+| Procedência oficial/comunitária | **Existe e é preservada** | `exams.source_type` e o contrato de publicação distinguem `official`, `community` e `unverified`; ainda requer confirmação do banco remoto. |
+| Máquina de estados de publicação | **Existe no schema** | `exams.status` e `is_public`; migrations locais removem escrita direta em `questions` após publicação. |
+| Gabarito separado do enunciado | **Existe no servidor** | `private.question_keys` e leitura via RPC; o pacote público não deve incluir metadados de correção. |
 
-Consequência direta: **ADR-0002 não é decisão de modelo Dart, é migration.** O
-`check` de 2 a 8 alternativas está no banco; enquanto ele existir, nenhuma
-combinação de tipos em Dart publica discursiva. E o app já tem dois contratos no
-banco (`source_type`, `status`/`is_public`) que a camada Dart ignora — estes são
-grátis de adotar.
+O estado antigo acima foi superado pela migration de discursivas. A migration
+de revisão idempotente e tipo de questão foi validada em banco local, não no
+remoto. A UI ainda não recebe nem persiste resposta textual discursiva: os
+rascunhos e a entrega atual usam índices inteiros. Portanto, publicação de
+discursivas existe no contrato, mas resolução discursiva completa ainda não.
 
 ## 3. Contratos de leitura/escrita (cliente × banco)
 
-Select canônico do catálogo, em `exam_repository.dart:30-36`:
+Select canônico do catálogo, em `exam_repository.dart`:
 
 ```
 id,title,description,category,source_name,source_type,source_url,year,
 duration_minutes,attempts_count,created_at,
 profiles!exams_author_id_fkey(display_name),
-questions(id,exam_id,position,topic,statement,options,created_at),
+questions(id,exam_id,position,topic,statement,options,question_type,created_at),
 exam_media(asset_id,question_position,role,alt_text,
            media_assets(id,object_key,mime_type,sha256))
 ```
@@ -92,13 +93,16 @@ RPCs efetivamente chamadas pelo Dart:
 
 | RPC | Chamada | Definida em |
 |---|---|---|
-| `submit_exam_attempt` | `attempt_repository.dart:41` | `202609210001_core.sql:319` |
-| `publish_exam` | `exam_publication_service.dart:101,133` | `20260929110000_harden_exam_publication.sql:3` |
+| `submit_exam_attempt` | `attempt_repository.dart` | `20261202012326_discursive_attempt_review_and_question_kind.sql` (assinatura idempotente de cinco argumentos) |
+| `publish_exam` | `exam_publication_service.dart` | `20261201013523_scale_safety_and_index_cleanup.sql` |
 | `publish_exam_with_source_url` | `exam_publication_service.dart:103,135` | `20261009120000_publish_exam_source_url.sql:4` |
 | `publish_exam_with_media` | `exam_publication_service.dart:120` | `20261101002428_exam_media_publication.sql:98` |
+| `publish_exam_with_metadata` | `exam_publication_service.dart` | `20261201131658_fix_metadata_publication_media.sql` |
 
 Parâmetros de entrega: `p_exam_id`, `p_answers`, `p_review_question_ids`,
-`p_duration_seconds`, `p_client_attempt_id` (`attempt_repository.dart:43-51`).
+`p_duration_seconds`, `p_client_attempt_id`. Questões discursivas são omitidas
+da pontuação objetiva; `expected_answer`, `rubric` e `explanation` são devolvidos
+na revisão autenticada após a entrega, não no catálogo ou pacote público.
 Os três `publish_exam*` coexistem como variações com assinatura diferente — o
 servico escolhe qual chamar por condições de runtime
 (`exam_publication_service.dart:99-137`).
@@ -114,15 +118,18 @@ servico escolhe qual chamar por condições de runtime
 | `focus_timer_settings_v1` | `focus_timer_settings.dart:24` | timer total/por questão com limites 5–480 min, 15–600 s | JSON |
 | `search_recent_queries_v1` | `search_page.dart:191` | histórico de buscas | JSON |
 
-- Respostas são mapa **posicional** `Map<int,int>` (`attempt_draft_store.dart:15`),
-  gravado com chaves transformadas em string (`:81`).
+- Respostas persistidas são índices objetivos em `Map<String,int>` por
+  `questionId` (`attempt_draft_store.dart`); questões discursivas ainda não têm
+  armazenamento de resposta textual nem contrato de sincronização.
 - O gabarito local fica **dentro** do mesmo JSON do enunciado:
-  `local_exam_store.dart:120` serializa `{statement, options, correctIndex}` para
-  calcular o id de conteúdo. No servidor há separação (`private.question_keys`);
-  no aparelho não.
-- O id de conteúdo calculado por sha256 (`local_exam_store.dart:120`) é o
-  embrião de `ContentVersion` — mas hoje serve para deduplicar prova, não para
-  versionar tentativa.
+  `local_exam_store.dart` serializa `{statement, options, correctIndex}` e,
+  para discursivas, tipo e metadados de correção para calcular a identidade
+  local. No servidor há separação (`private.question_keys`); no aparelho não.
+- A identidade local da prova inclui enunciado/opções/gabarito e, para
+  discursivas, tipo e metadados de correção. `ContentVersion` também inclui
+  tópico. O hash SQL inicial de publicação não inclui todos esses campos; não
+  existe fluxo de edição posterior que gere uma nova versão. Alinhar o contrato
+  antes de implementar revisões de prova.
 
 ## 5. Cobertura de teste real desta superfície
 

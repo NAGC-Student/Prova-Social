@@ -5,14 +5,21 @@ status: PARCIAL
 classificacao: EVOLUIR
 nivel: {correcao: 3, testes: 3, acoplamento: 2, clareza: 3, seguranca: 3, robustez: 3, aderencia: 3, portabilidade: 4}
 fonte_codigo: [lib/core/import/, lib/features/publish/publish_page.dart, test/, qa/]
-sha: 1a2b3c4d5e6f7890abcdef1234567890abcdef12
+sha: ebe0900a2a9e8ac2bd32bea071a48a4a14f6b4ba
 confianca: alta
-atualizado: 2026-11-10
+atualizado: 2026-12-01
 ---
 
 # Importação e OCR
 
-## Estado verificado em 2026-11-10
+## Estado do código observado em 2026-12-01
+
+> Esta nota ainda contém especificações e medições históricas. A tabela abaixo
+> foi corrigida para refletir o checkout `ebe0900`; os resultados de testes e
+> corpus descritos adiante permanecem vinculados às datas e ambientes em que
+> foram executados. Consulte
+> [[../09 - Auditoria/Auditoria Geral 2026-11-30|auditoria geral]] para os
+> limites mais recentes.
 
 A auditoria profunda da área 9 está em
 [[../09 - Auditoria/Áreas/09 - Importação, OCR, parser e quality gate|Importação, OCR, parser e quality gate]].
@@ -27,13 +34,14 @@ Resumo:
 | Gabarito impresso com preservação da correção manual | Funcional | `answer_key_parser.dart` |
 | Quality gate `good`/`review`/`retry` | Funcional | `import_quality_gate.dart:6` |
 | Revisão humana com página original e preview | **Implementado** — estados estruturais (fazível/corrigível/não fazível) | `publish_page.dart:732,1733,2057` |
-| Publicação de discursivas | **Implementado** — `allowOpenEnded: true` no contrato | `exam_publication_service.dart:49,55` |
-| Câmera, galeria e imagens | Ausente; **escopo adiado por decisão** (ADR-0006, 2026-11-07) — ver [[Entrada por imagem e câmera]] | busca sem `camera`/`image_picker`; `ocr_service_native.dart:27-28` só recebe `PdfPage` |
-| Fila de feedback, envio e retorno | **Implementado** — `DiagnosticQueue` + `ImportFeedbackService` | `feedback_queue.dart`, `import_feedback_service.dart` |
+| Publicação de discursivas | Implementada no código; o estado da migration no Supabase remoto não foi verificado | `exam_publication_service.dart`, `20261110220000_content_versioning_and_discursive.sql` |
+| Câmera, galeria e imagens | Ausentes; escopo adiado pelo ADR-0006. Não são critério do scanner atual | `ocr_service_native.dart` recebe página PDF; ver [[Entrada por imagem e câmera]] |
+| Fila de feedback | Eventos e fila local implementados; endpoint, exportação e retorno remoto não verificados/pendentes | `feedback_queue.dart`, `import_feedback_service.dart` |
 
-A especificação está **fechada**; a implementação do P1.0 está **completa**.
-Não declarar o scanner completo sem cumprir P1.1 (câmera), P1.2 (feedback field),
-P1.3 (ground truth).
+A implementação estrutural está **parcial**. Não declarar o scanner validado em
+campo: falta ground truth real autorizado e reproduzível; OCR e fluxo ponta a
+ponta ainda têm limites de validação descritos na auditoria. Não abrir câmera
+como pendência do escopo atual sem nova decisão de produto.
 
 ## Fluxo pretendido
 
@@ -46,18 +54,18 @@ confirmado → rascunho → publicação confirmada.
 A entrada não precisa nascer com todas as mídias. O scanner é entregue em
 fases, sem fingir capacidade que não existe:
 
-1. **P1.0 — PDF, JSON e criação manual.** É o caminho implementado hoje:
-   texto nativo, OCR seletivo no mobile, layout, parser, gabarito, quality gate,
-   revisão e tentativa privada. A publicação ainda precisa aceitar discursivas; o
-   rascunho objetivo sem gabarito já pode ser salvo e resolvido, mas não
-   publicado.
-2. **P1.1 — Imagens e câmera.** Captura pelo aparelho, múltiplas páginas,
-   recorte/perspectiva, ordenação e o mesmo pipeline. Depende de teste em
-   aparelho real.
-3. **P1.2 — Feedback e aprendizado.** Fila local, consentimento, exportação
-   anônima, painel do dono e regressão. Depende de schema/RLS/Storage.
-4. **P1.3 — Validação de campo.** Ground truth autorizado, OCR nativo medido e
-   precisão/recall por banca/layout.
+1. **Escopo atual — PDF, JSON e criação manual.** Texto nativo, OCR seletivo,
+   layout, parser, gabarito, quality gate e revisão estão no código. Questões
+   discursivas são aceitas pelo serviço local de publicação; aplicação/estado
+   remoto da migration não foi verificado.
+2. **Fora do escopo — imagens e câmera.** ADR-0006 adiou essa entrada. Reabrir
+   exige nova decisão, novo ponto de entrada para OCR e validação em aparelho.
+3. **Feedback.** Fila e eventos locais existem; transporte remoto, consentimento,
+   retenção e painel não devem ser tratados como concluídos sem uma decisão e
+   validação próprias.
+4. **Validação de campo.** Ground truth autorizado, OCR nativo medido e
+   métricas por banca/layout continuam pendentes. Sem amostra autorizada, o
+   resultado é inconclusivo.
 
 **Decisão:** nenhuma fase pode publicar questão com fórmula/imagem necessária
 ausente ou com estrutura incompleta. “Não fazível” é um estado de revisão, não
@@ -89,8 +97,9 @@ mostrar separadamente quantas ficaram fora.
 - Os scores do parser são valores escolhidos por heurísticas fixas no código
   (por exemplo, `.94`, `.78`, `.65`); não são probabilidades treinadas nem
   calibradas. Os limites atuais de `.99` e `.80` mudam estados de revisão, mas
-  não provam uma taxa de acerto. `fieldConfidence` existe no modelo, mas o
-  parser não atribui valores por campo; só faz round-trip do JSON.
+  não provam uma taxa de acerto. O parser atribui `fieldConfidence` para
+  enunciado e alternativas nos caminhos implementados; isso não equivale a
+  calibração nem comprova fidelidade real.
 - `ImportQualityGate` verifica quantidade esperada quando informada,
   numeração, duplicatas, estrutura mínima e páginas sem texto. Seu status é
   `retry` quando não há página/questão utilizável ou todas as páginas são
@@ -102,10 +111,10 @@ mostrar separadamente quantas ficaram fora.
 - No caminho inspecionado não há um extrator matemático dedicado que reconheça
   ou valide fórmulas como estruturas; texto OCR legível não prova que a fórmula
   foi reconstruída corretamente.
-- `ImportDiagnosticEvent` gera apenas códigos estruturais, versão `pacer-v4` e
-  uma impressão digital SHA-256 de padrões de linha, sem texto da prova. O
-  próprio código declara que esses diagnósticos não devem ser transmitidos; não
-  há fluxo de envio de feedback no scanner auditado.
+- `ImportDiagnosticEvent` gera códigos estruturais e impressão digital de
+  padrões sem texto da prova. Existe fila local de eventos em
+  `ImportFeedbackService`; endpoint/retorno remoto e autorização de envio não
+  foram verificados. Não assumir que eventos locais são telemetria enviada.
 - `ImportedDocument` local pode guardar texto por página, regiões,
   `SupportingMaterial` e preview JPEG serializado em Base64. O pacote de
   feedback exportado não deve copiar o documento inteiro nem carregar a imagem
@@ -279,17 +288,22 @@ engenharia com reprodução e teste de regressão. A rotina fechada é:
    falsos “não fazível” e cobertura por banca/layout. Não usar “curtidas” ou
    “Isso me ajudou” como rótulo de qualidade do parser.
 
-**Política de dados:** por padrão, o feedback serve para regressão e melhoria
-de regras, não para treinar modelo. Uso para treinamento exige consentimento
-específico, base legal e licença compatível. Conteúdo de terceiros sem licença
-não entra em corpus de produto. O diagnóstico estrutural atual
-(`ImportDiagnosticEvent`) é local e não deve ser transmitido; o exportador de
-produto é quem traduz os códigos e aplica o consentimento.
+**Política pretendida de dados:** por padrão, feedback serve para regressão e
+melhoria de regras, não para treinar modelo. Uso para treinamento exige
+consentimento específico, base legal e licença compatível. Conteúdo de terceiros
+sem licença não entra em corpus de produto. No código atual, os eventos ficam em
+fila local; `requestConsentAndExport()` ainda retorna `false` e não abre UI, e
+não há envio remoto nem painel do dono verificados. O método de exportação monta
+um JSON local apenas dos eventos previamente consentidos, sem provar que existe
+um fluxo de consentimento/entrega funcional.
 
 ## Critérios de aceite do scanner
 
-O scanner só é considerado completo quando os quatro blocos abaixo forem
-verificáveis. A especificação pode estar fechada antes da implementação.
+O fluxo atual de scanner cobre PDF, JSON e criação manual. A qualidade de campo
+só pode ser declarada após os gates P1.0 e P1.3 abaixo com corpus autorizado.
+Entrada por câmera/imagem está fora do escopo vigente pelo ADR-0006 e não é gate
+de conclusão do fluxo atual. A especificação pode estar fechada antes da
+implementação.
 
 ### P1.0 — PDF e revisão honesta
 
@@ -304,14 +318,14 @@ verificáveis. A especificação pode estar fechada antes da implementação.
   gabarito continua podendo ser salva/resolvida como rascunho, sem publicação.
 - `good`/`review`/`retry` têm testes de regressão.
 
-### P1.1 — Câmera e imagens
+### Escopo futuro adiado — câmera e imagens (ADR-0006)
 
 - Captura pela câmera e galeria, múltiplas páginas, recorte e perspectiva.
 - Ordenação, associação à página e o mesmo pipeline de layout/parser.
 - Teste em aparelho pequeno e médio, light/dark e fonte ampliada.
 - Limites de tamanho, quantidade e tempo visíveis antes da captura.
 
-### P1.2 — Feedback e aprendizado
+### P1.2 — Feedback e aprendizado (parcial no código)
 
 - Fila local, consentimento, JSON/anexos, painel do dono e triagem.
 - Caso minimizado vira teste de regressão; parser/OCR é versionado.
@@ -352,21 +366,26 @@ verificáveis. A especificação pode estar fechada antes da implementação.
 
 ## Pendências de implementação
 
-As seguintes pendências foram **resolvidas** em 2026-11-10:
+As seguintes capacidades foram **implementadas parcialmente** até 2026-11-10:
 
 1. ✅ Remover a porcentagem de confiança da UI e introduzir estados estruturais
    (`fazível`, `corrigível`, `não fazível`) com motivo — `QuestionFeasibility` enum.
 2. ✅ Ajustar a publicação para aceitar discursivas e manter o início de prova
    objetiva sem gabarito — `ExamPublicationService.allowOpenEnded: true`.
-3. ✅ Implementar a fila de feedback e o painel do dono — `DiagnosticQueue` +
-   `ImportFeedbackService`.
+3. ✅ Criar fila local e serviço de registro — `DiagnosticQueue` +
+   `ImportFeedbackService`. Isso não inclui UI de consentimento, painel do dono
+   ou envio remoto.
 
-Pendências restantes (requerem autorização separada):
+Pendências restantes:
 
-1. Implementar câmera/galeria e testar em Android real (P1.1).
-2. Obter ground truth autorizado e medir precisão/recall por banca/layout (P1.3).
-3. Validação de OCR nativo em aparelho (P1.3).
-4. Fixture EPCAR/AFA e outras bancas do corpus (benchmark).
+1. Obter ground truth autorizado e medir precisão/recall por banca/layout (P1.3).
+2. Validar OCR nativo em aparelho (P1.3).
+3. Resolver a proveniência/versionamento do corpus sem adicionar PDFs completos.
+4. Implementar consentimento, painel do dono e transporte do feedback somente
+   após decisão de privacidade/backend.
+5. Câmera/galeria seguem adiadas pelo ADR-0006; não são pendência do lote atual.
+6. Fixture EPCAR/AFA e outras bancas dependem de ground truth e licença
+   compatíveis.
 
 ## Fonte
 

@@ -7,7 +7,7 @@ nivel: {correcao: 3, testes: 3, acoplamento: 3, clareza: 3, seguranca: 3, robust
 fonte_codigo: [test/, qa/, scripts/pglite_test.mjs, scripts/local_db_test.sh, supabase/tests/, tool/, .github/workflows/flutter-ci.yml]
 sha: 05a8fc1aab92d43f58ad7da8b24e710f9874d281
 confianca: alta
-atualizado: 2026-11-04
+atualizado: 2026-12-02
 ---
 
 # Testes, QA e benchmark
@@ -28,9 +28,11 @@ suíte**. Três arquivos de probe usam caminhos absolutos da máquina
 `dart format --set-exit-if-changed` falhar. O job `QA Completo` do GitHub
 Actions falhou exatamente no passo `QA estático` no commit de merge atual
 (`05a8fc1`), o que deixa a `main` vermelha e bloqueia `android-release`, que
-depende de `qa-full`. Não há `integration_test/`, cobertura, golden tests,
-teste nativo do Paddle nem teste de RLS social no CI; o Playwright cobre apenas
-a abertura do canvas e as cores do shell.
+depende de `qa-full`. Há um harness em `integration_test/` para comparar os
+motores de OCR no Android, mas não um teste de ponta a ponta de
+importar-publicar-resolver-finalizar. Permanecem ausentes cobertura, golden
+tests, teste nativo do Paddle e teste de RLS social no CI; o Playwright cobre
+apenas a abertura do canvas e as cores do shell.
 
 Classificação: **EVOLUIR** — a base de testes é aproveitável e cobre o domínio,
 mas a esteira precisa ser portátil, confiável e ligada aos fluxos que o produto
@@ -58,12 +60,19 @@ considera críticos.
 - Leitura de `qa/browser/tests/smoke.spec.js` (46 linhas),
   `qa/browser/playwright.config.js` e `qa/browser/package.json`.
 - Leitura dos fixtures em `test/fixtures/` e de `test/fixtures/import_corpus.json`.
+- Execução de `qa/run_ocr_benchmark.sh` no AVD Pixel 2/API 36 com o fixture
+  sintético de 80 questões; resultados em
+  [[../../05 - Qualidade/Benchmark de OCR|Benchmark de OCR]].
+- Revalidação de `test/ux/startup_test.dart` e
+  `test/github_release_service_test.dart` após restringir o verificador de
+  releases a Android; build APK debug concluído.
 - Execução local de `flutter test`, `flutter analyze` e
   `dart format --output=none --set-exit-if-changed lib test tool packages`.
 - Consulta ao histórico de execuções do GitHub Actions via `gh run list` e
   `gh run view`.
-- Não foi executado teste em aparelho físico, emulador Android, iOS ou navegador
-  real. O Playwright não foi rodado localmente nesta auditoria.
+- O benchmark OCR foi executado em emulador Android; o app também abriu no AVD
+  em smoke test. Não foi testado aparelho físico, iOS nem navegador real. O
+  Playwright não foi rodado localmente nesta rodada.
 
 ## O que faz de fato
 
@@ -83,6 +92,7 @@ considera críticos.
 | Testes de persistência local | Funcional | `attempt_draft_store_test.dart` (5), `test/ux/local_exam_test.dart` (9) |
 | Testes de widget de navegação e editor | Funcional | `test/ux/navigation_editor_test.dart` (850 linhas) |
 | Testes de busca e filtros | Funcional | `search_test.dart` (245), `search_filters_test.dart` (377) |
+| Benchmark OCR no Android | Executado | AVD API 36, 8 páginas: PaddleOCR 80 questões/400 alternativas; ML Kit 80/371; uma execução sintética |
 | Testes de onboarding e startup | Funcional | `onboarding_responsive_test.dart`, `startup_test.dart` |
 | PGlite aplica migrations e testa idempotência | Funcional | `scripts/pglite_test.mjs:22-70` |
 | Teste concorrente PostgreSQL local | Funcional (fora do CI) | `scripts/local_db_test.sh:85-150` |
@@ -93,7 +103,7 @@ considera críticos.
 | Suíte portátil | Quebrado | probes com caminho absoluto e sem `skip` |
 | `dart format` no CI | Quebrado | 3 arquivos `_corpus_*_test.dart` |
 | `main` verde no CI | Quebrado | run `41760190392`, job `QA Completo`, passo `QA estático` |
-| `integration_test/` | Ausente | diretório não existe |
+| Integração ponta a ponta do fluxo principal | Ausente | Nenhum teste cobre importar → revisar → publicar → resolver → finalizar |
 | Cobertura de código | Ausente | nenhuma referência a `coverage`/`lcov` |
 | Golden tests | Ausente | nenhum `matchesGoldenFile` |
 | Teste nativo do Paddle | Ausente | nenhum `src/test` ou `androidTest` |
@@ -536,16 +546,18 @@ produto declara críticos.
 ## O que não foi verificado
 
 - Execução do CI após correção do `dart format`.
-- Execução do Playwright localmente nesta auditoria.
-- Teste em Android/iOS reais.
+- Execução do Playwright localmente nesta rodada.
+- Teste em aparelho Android físico ou iOS.
 - Cobertura real de linhas por arquivo.
 - Desempenho da suíte em runner limpo.
 - Comportamento dos probes em máquina sem `/home/nikolas`.
 - Teste de RLS social (não existe).
-- Teste de integração (não existe).
+- Integração ponta a ponta do fluxo crítico (não existe; há apenas o benchmark
+  integrado de OCR).
 - Teste nativo do Paddle (não existe).
 - Golden tests (não existem).
-- Benchmark com baseline (não existe).
+- Benchmark de OCR em prova real autorizada e baseline de memória/cold start
+  (não existem; há somente a medição sintética no AVD).
 - Licença do PDF VUNESP.
 
 ## Links

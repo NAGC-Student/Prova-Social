@@ -7,7 +7,7 @@ nivel: {correcao: 3, testes: 2, acoplamento: 3, clareza: 4, seguranca: 4, robust
 fonte_codigo: [lib/features/publish/publish_page.dart, lib/core/backend/exam_publication_service.dart, lib/core/backend/digital_exam_service.dart, lib/core/backend/exam_media_repository.dart, lib/core/backend/content_delivery_repository.dart, lib/core/backend/content_package_service.dart, supabase/migrations/20261101002428_exam_media_publication.sql, supabase/migrations/202611070002_content_delivery.sql]
 sha: 1a2b3c4d5e6f7890abcdef1234567890abcdef12
 confianca: alta
-atualizado: 2026-11-11
+atualizado: 2026-12-01
 ---
 
 > **Atualização 2026-11-08.** `content_files`, o bucket `exam-content` e suas
@@ -30,8 +30,9 @@ pacote e de bytes de imagem. As lacunas são de **produto e operação**: a "ima
 da questão" publicada é a **página inteira** do documento, não a figura recortada;
 não existem banco de imagens licenciadas, autoria, licença ou recorte; toda prova é
 publicada como `community`, mesmo com fonte oficial; o assunto de todas as
-questões vira `Geral`; o pacote offline pode falhar em silêncio; e as tabelas de
-pacotes (`content_files`) estão em um SQL solto, fora das migrations versionadas.
+questões vira `Geral`; falhas do pacote compacto agora são informadas sem sugerir
+republicar; quotas e reserva idempotente foram adicionadas apenas localmente e
+ainda não estão implantadas no Supabase remoto.
 **Discursivas já são suportadas na publicação** (`allowOpenEnded: true`),
 publicando sem `correctIndex`; objetivas continuam exigindo gabarito.
 Classificação: **EVOLUIR**.
@@ -81,9 +82,9 @@ Classificação: **EVOLUIR**.
 | Recorte e confirmação da imagem | Ausente | nenhuma UI de crop |
 | Publicação como fonte oficial | Quebrado | `p_source_type: 'community'` fixo, `exam_publication_service.dart:80` |
 | Preservação do assunto da questão | Quebrado | `'topic': 'Geral'` fixo, `exam_publication_service.dart:64` |
-| Falha de pacote visível ao usuário | Ausente | erro só em `debugPrint`, `exam_publication_service.dart:195-197` |
+| Falha de pacote visível ao usuário | Parcial | `PublishedExamPackageException` preserva o ID já publicado e a tela orienta não republicar; ainda sem retry |
 | Coleta de mídia órfã | Parcial | só assets criados na tentativa, `exam_media_repository.dart:173-188` |
-| Tabelas de pacote em migration | Funcional (local) | `content_files`, bucket e políticas em `202611070002_content_delivery.sql` |
+| Tabelas de pacote em migration | Funcional | `content_files`, bucket e políticas em `202611070002_content_delivery.sql`; provedores versionados nas migrations seguintes |
 
 ## O que funciona
 
@@ -185,23 +186,27 @@ na revisão, e a importação tenta detectá-lo, mas a publicação descarta. Is
 quebra busca por tópico (área 4), agrupamento por disciplina, recomendações e
 estatísticas por assunto. O pacote offline também herda `Geral`.
 
-### Pacote offline pode falhar em silêncio
+### Falha do pacote compacto após publicação relacional
 
 Depois de publicar, o serviço tenta criar o pacote gzip e sobe questões e
-manifesto. Qualquer erro é engolido com `debugPrint`
-(`exam_publication_service.dart:195-197`). O usuário vê “Prova publicada” mesmo
-que o pacote não exista. O download ainda funciona pelo catálogo relacional, mas:
+manifesto. Se essa etapa falha, `PublishedExamPackageException` carrega o ID da
+prova já publicada e a tela avisa que a publicação relacional continua disponível
+e que o usuário não deve republicar. O catálogo relacional continua sendo o
+fallback, mas:
 
 - o objetivo de distribuir JSON compacto em vez de linhas relacionais não é
   cumprido;
 - não há métrica nem aviso de quantas provas estão sem pacote;
-- uma falha de Storage por quota, permissão ou migration ausente passa
-  despercebida.
+- ainda não existe retry de pacote na tela;
+- uma quota ou falha de serviço é apresentada como falha do pacote, sem detalhes
+  operacionais nem ação de recuperação.
 
 Além disso, `DigitalExamService.upload` sobe primeiro `questions.json.gz` e
-depois `manifest.json.gz`; se o manifesto falhar, o arquivo de questões fica
-órfão em `content_files` e no bucket, sem limpeza
-(`digital_exam_service.dart:65-93`).
+depois `manifest.json.gz`. O novo fluxo reserva cada slot imutável como `pending`
+antes da escrita Turso e só o torna `ready` depois; se a escrita/finalização
+falhar, a mesma carga pode ser repetida sem criar uma segunda linha. Um pacote de
+questões já concluído pode continuar sem o manifesto; não há limpeza automática
+ou retry de ambos como operação única.
 
 ### Tabelas de pacote fora das migrations (histórico)
 
@@ -296,9 +301,9 @@ O usuário fica com uma prova pública incompleta e sem caminho de correção.
 | “Recortar e confirmar antes de salvar” | Não existe recorte nem confirmação | nenhuma referência a crop |
 | “Fonte oficial / enviado pela comunidade / não verificada” | Toda publicação vira `community` | `exam_publication_service.dart:80, 187` |
 | “Assunto por questão” | Publicação força `Geral` | `exam_publication_service.dart:64` |
-| “Distribuir JSON e imagens otimizadas” | Pacote existe, mas falha é silenciosa e não há versão | `exam_publication_service.dart:195-197` |
+| “Distribuir JSON e imagens otimizadas” | Pacote gzip é versionado; falha é visível como sucesso relacional parcial, sem retry | `digital_exam_service.dart:65-93`; `exam_publication_service.dart` |
 | “Pacotes com hash e integridade” | Sim, no download | `exam_media_repository.dart:214-220`; `content_delivery_repository.dart:127-131` |
-| “Bucket configurado por migration” | `content_files`, bucket e políticas migrados em 2026-11-08; remoto não atualizado | `202611070002_content_delivery.sql` |
+| “Bucket configurado por migration” | `content_files`, bucket e políticas migrados em 2026-11-08 e presentes no remoto; versão dos pacotes adicionada no remoto em 2026-12-01 | `202611070002_content_delivery.sql`; `20261201131720_content_package_versioning.sql` |
 
 ## Evidência de testes
 
@@ -440,3 +445,268 @@ procedência que o produto promete.
 - [[12 - Supabase, schema, RLS e RPCs|Área 12 — Backend]]
 - [[../../01 - Produto/Importação e OCR|Importação e OCR]]
 - [[Mapa das Áreas|Mapa das Áreas]]
+
+## Atualização 2026-12-01 — pacotes estruturados pelo Turso
+
+Novos pacotes `questions.json.gz` e `manifest.json.gz` passam pela Supabase
+Edge Function `turso-packages`; o app não conhece nem recebe o token Turso.
+A função exige sessão Supabase para upload, confere autoria e versão usando o
+JWT do chamador, valida JSON/gzip, SHA-256 e limites (4 MiB comprimidos,
+16 MiB descompactados), grava o BLOB no Turso e só então registra metadados
+imutáveis em `content_files` com a chave service-role somente no servidor. A
+migration revoga INSERT direto de clientes para evitar metadados Turso falsos.
+No download, a função consulta os metadados com o JWT do chamador (ou chave
+pública para visitantes); a RLS do Supabase decide se a linha é visível antes
+de qualquer leitura Turso. PDF original não entra nesse fluxo.
+
+Pacotes já guardados em Supabase Storage continuam legíveis. Novos uploads não
+recaem silenciosamente para esse Storage se Turso estiver indisponível. A
+prova relacional permanece como fonte de conteúdo e compatibilidade; a falha
+do pacote é registrada pela publicação.
+
+`20261201160000_turso_package_provider.sql` substitui a constraint e a policy
+de `content_files`: aceita `supabase_storage` legado ou `turso` com chave exata
+por dono/prova/versão/hash. A migration aborta se encontrar metadados do
+provedor removido, sem reclassificar ou apagar objetos. O esquema independente
+do banco Turso está em `turso/migrations/0001_content_packages.sql` e já foi
+aplicado ao banco remoto; alterações futuras nesse schema são versionadas
+separadamente das migrations Postgres.
+
+Os sete testes locais da função cobrem upload autorizado, rejeição de prova
+alheia, sessão ausente, hash incorreto, leitura respeitando RLS e limite de
+request; a suíte PostgreSQL local testa aceitação do provedor Turso e rejeição
+do provedor removido. O banco `prova-social-content` foi criado em
+`aws-sa-east-1`, o schema `content_packages` foi aplicado, e um teste real
+HTTPS de escrita/leitura de BLOB passou; a linha temporária foi removida. O
+token está limitado a leitura/inclusão de linhas e tem expiração de 90 dias.
+`TURSO_DATABASE_URL` e `TURSO_AUTH_TOKEN` foram configurados como secrets no
+Supabase e guardados no `.env` local ignorado pelo Git.
+Um teste temporário de armazenamento no Turso aceitou 32 BLOBs no limite de
+4 MiB (128 MiB no total); leitura e gravação foram medidas e todas as linhas
+foram removidas. Os bytes eram `zeroblob`: não validam gzip nem o handler.
+
+As cinco migrations já aplicadas no Supabase foram recuperadas e alinhadas
+com o histórico remoto; o SQL da versão `20261201131729` foi comparado byte a
+byte. `20261201160000_turso_package_provider.sql` continua pendente: o
+`db push --dry-run` exige `SUPABASE_DB_PASSWORD`, e a tentativa de aplicação
+via Management API foi cancelada na confirmação do cliente, sem executar SQL.
+A Edge Function ainda não foi publicada, portanto o app não pode usar novos
+uploads Turso. A migration precisa ser aplicada e o handler publicado antes
+de qualquer teste de fluxo completo. Ver
+[[../../06 - Decisões/ADR/ADR-0018 - Entrega de pacotes estruturados pelo Turso|ADR-0018]].
+
+O rollout usa libSQL estável, não o novo motor Turso em beta opt-in, e não
+assume que uso além das cotas publicadas seja gratuito. Também falta uma
+rotina confiável de limpeza de BLOBs quando metadados são removidos por
+cascata de conta; não habilitar exclusão de contas antes dessa limpeza.
+
+## Atualização 2026-12-01 — privilégios de cliente
+
+A migration remota `20261201131729_restrict_client_database_permissions.sql`
+limita grants por ação/coluna e remove update/delete de clientes em
+`content_files`; a policy anterior ainda permite INSERT do autor da prova e da
+versão. A validação estrita do pacote pronto, MIME, gzip, tamanho e caminho
+canônico para `supabase_storage`/Turso pertence à migration pendente
+`20261201160000_turso_package_provider.sql`, que também revoga INSERT direto e
+deixa o registro para a Edge Function. Até aplicá-la, não habilitar uploads
+Turso no app.
+A exclusão de objetos Supabase agora exige que não haja linha de pacote ou
+mídia apontando para o objeto. O banco/schema Turso e seus secrets estão
+configurados; a migration Postgres `20261201160000_turso_package_provider`
+segue pendente e a Edge Function ainda não foi deployada.
+
+## Atualização 2026-12-01 — orçamento de crescimento antes do público
+
+### Evidência medida localmente
+
+- O perfil local do corpus tem 45 provas e 1.613 questões. Serializando o
+  formato de questões do app, uma estimativa com gzip nível 6 caiu de 3.617.468
+  bytes para 1.062.713 bytes (70,6% menor); o maior pacote textual foi 55.275
+  bytes para 95 questões, 1,32% do teto atual de 4 MiB. Não havia imagens e a
+  medição usou gzip Python, portanto não é uma medida byte a byte do encoder
+  Dart nem representa a prova máxima de 300 questões.
+- A compressão de texto já entrega bom resultado. Não há evidência para trocar
+  gzip ou para remover campos de domínio agora; manter catálogo relacional para
+  pesquisa e pacote gzip imutável para offline é uma duplicação intencional.
+- Após a carga de teste, índices da tabela vazia `question_reports` retinham
+  4.464 kB. Um `VACUUM FULL` apenas local reduziu a tabela/índices para 56 kB e
+  o banco local de 22 MB para 17 MB. O script de limpeza foi corrigido para
+  incluir essa tabela. `VACUUM FULL` bloqueia a tabela e não deve virar rotina
+  de produção.
+
+### Riscos que ainda podem gerar crescimento ou custo sem controle
+
+- No baseline da auditoria de 2026-11-30, os limites eram somente por operação:
+  publicação aceitava até 300 questões e 8 MB de payload; mídia até 5 MiB por
+  arquivo e 12 MiB por prova; pacote até 4 MiB comprimido/16 MiB descompactado
+  e request de 6 MiB. A migration local desta rodada adiciona quotas para
+  pacotes Turso, mas ainda não foi aplicada no remoto. Publicações relacionais,
+  tentativas, mídia e escrita social continuam sem quota de produto por usuário.
+- Cada publicação nova envia dois arquivos gzip (`questions` e `manifest`).
+  No fluxo atual local, cada arquivo envolve autenticação, rate limit, reserva
+  e finalização no Supabase, além de uma escrita Turso. Isso não é telemetria de
+  tráfego real, e a Edge Function ainda não foi publicada.
+- No download frio, a tela lista metadados; cada um dos dois arquivos busca
+  metadados no app e novamente na função, depois lê uma linha Turso. São até
+  cinco leituras Supabase, duas invocações Edge e duas leituras Turso por prova.
+  A resposta Edge está marcada `private, no-store`; o cache Flutter é apenas
+  em memória e limitado a 16 MiB. Isso protege privacidade, mas não reduz
+  leituras repetidas após reinício ou em dispositivos diferentes.
+- A reserva serializa o slot e aplica limites de frequência, bytes e pacotes
+  para uploads Turso no código local; ela não limita concorrência global de
+  leitura, downloads, versões relacionais, tentativas ou escrita social. A
+  limpeza de blobs órfãos e a reconciliação de reservas/contadores ainda não
+  estão implementadas; o token atual não tem permissão de exclusão.
+- A documentação Supabase consultada em 2026-12-01 informa que projetos Free
+  entram em read-only acima de 500 MB de banco e que Edge Functions hospedadas
+  têm 256 MB de memória e 2 s de CPU por request. O perfil sintético `full`
+  anterior chegou a 856 MB, mas mistura centenas de milhares de tentativas,
+  respostas e interações; é um alerta de escala, não uma previsão de uso real.
+  Na data desta auditoria, os planos ainda não haviam sido conferidos; a
+  verificação da conta em 2026-12-01 está registrada abaixo. Fontes:
+  [Database and Disk Size](https://supabase.com/docs/guides/platform/database-size)
+  e [Edge Function limits](https://supabase.com/docs/guides/functions/limits).
+
+### Plano recomendado antes de abrir publicação
+
+Plano original da auditoria de 2026-11-30; o estado atual das ações está
+registrado na atualização de 2026-12-01.
+
+**P0 — bloqueios de lançamento**
+
+1. **Pacotes Turso: feito no checkout local, rollout pendente.** A migration
+   define quotas por usuário/globais e rate limit atômico, com `429` e
+   `Retry-After`. A conta observada tem overages desabilitados e a quota do
+   provedor foi consultada; conferir a nomenclatura/preço no painel antes do
+   rollout. Ainda definir limites confiáveis para publicações relacionais,
+   mídia, tentativas sincronizadas e frequência de escrita social; o cliente
+   não é controle de quota.
+2. Medir bytes e operações por serviço: Postgres e tabelas de maior crescimento,
+   Storage/mídia, bytes e rows read/written do Turso, invocações Edge, tamanho
+   dos pacotes, falhas e bloqueios por quota. Configurar alertas antes da cota
+   contratada e um interruptor que bloqueie novos uploads sem bloquear leitura
+   ou respostas locais.
+3. **Reserva idempotente: feita localmente; compensação pendente.** A reserva
+    impede duplicação de metadados para o mesmo slot e permite retry do mesmo
+    hash. Implementar limpeza/reconciliação comprovável de BLOBs e reservas
+    parciais. Projetar também exclusão segura de versões/contas; não ampliar o
+    token de upload para permitir delete.
+4. Antes de liberar o fluxo, conferir a fatura e proteção contra exclusão,
+    aplicar migrations e publicar a função somente com autorização. Depois
+    testar upload/download, duplicata, erro de cota, interrupção entre os dois
+    bancos e carga concorrente em staging.
+5. Reduzir round trips de download/upload e testar cache apenas para bytes
+   imutáveis e públicos. Conteúdo privado continua sem cache público; o TTL e
+   revogação devem ser definidos antes de mudar `no-store`.
+
+**P1 — depois das métricas iniciais**
+
+- Considerar um pacote por versão contendo questões e manifesto, para reduzir
+  chamadas e linhas lidas; exigir versão de schema e compatibilidade com os
+  pacotes atuais antes de migrar.
+- Definir política de retenção/exportação para tentativas e respostas. Não
+  apagar atividade de estudo automaticamente nem particionar tabelas antes de
+  medir volume, custo e necessidade de histórico.
+- Testar no staging o limite real de 300 questões, payload de 8 MB, imagens no
+  limite, decompression bomb rejeitada e vários uploads/downloads simultâneos.
+  O benchmark atual do corpus não cobre imagens, Edge real nem plano pago.
+- Preservar PDF fora do backend e publicar mídia apenas com procedência/licença
+  resolvida. Otimizar imagens licenciadas separadamente; não há ganho útil em
+  trocar gzip de texto até que medições de tráfego mostrem o contrário.
+
+Não recomendo particionamento, remoção de índices ou redução dos limites de
+conteúdo nesta rodada: os dados locais são pequenos e o gargalo de produção
+ainda não foi medido. O primeiro ganho verificável é controle de escrita,
+telemetria e redução de round trips — não comprimir mais o texto.
+
+## Atualização 2026-12-01 — limites e reserva idempotente Turso
+
+A migration `20261202002736_turso_package_write_limits.sql` implementa, somente
+no checkout local:
+
+- no máximo 10 pedidos autenticados de upload por usuário/minuto, limitados
+  antes da descompressão;
+- no máximo 40 pacotes novos e 64 MiB comprimidos por usuário/mês-calendário
+  UTC;
+- teto global inicial de 100.000 pacotes e 1 GiB comprimido;
+- um slot imutável por dono/prova/versão/nome, mais validação dos limites no
+  banco.
+
+Como a publicação completa envia `questions.json.gz` e `manifest.json.gz` em
+separado, a cota de 40 arquivos permite no máximo 20 versões completas por
+usuário/mês; retries idempotentes não consomem novos slots, mas continuam
+sujeitos ao rate limit. Rever esse teto contra a frequência real de publicação
+antes de abrir o fluxo.
+
+Os contadores e a linha `pending` são reservados na mesma transação PostgreSQL.
+O handler valida a sessão, solicita a reserva, grava o BLOB em Turso e só então
+marca a linha `ready`. Repetir a mesma carga é idempotente; outro hash para o
+mesmo slot retorna conflito. Limites por usuário retornam `429` com
+`Retry-After`; capacidade global esgotada retorna `503`. Falhas intermediárias
+preservam uma reserva `pending`, que pode ser retomada com o mesmo pacote e não
+fica publicamente visível.
+
+Os valores são guardrails conservadores e provisórios, não foram derivados do
+plano efetivo da conta Turso/Supabase. O contador global é deliberadamente
+persistente e não diminui automaticamente: liberar capacidade exige comprovar
+remoção do BLOB e reconciliar os contadores. Limpeza automática de BLOBs e
+Reservas `pending`, alertas operacionais, quota de leitura/download, limites
+para tentativas e escrita social, e teste em staging continuam pendentes. Antes
+do rollout, conferir a fatura, habilitar proteção contra exclusão e definir
+procedimento de reconciliação.
+
+A publicação agora informa quando a prova relacional foi publicada mas o pacote
+compacto falhou, e orienta não republicar; ainda não oferece retry. Validação
+local nesta rodada: 10 testes Node da função, suíte SQL isolada incluindo
+quota/RLS/reserva concorrente, e 9 testes de caracterização da publicação
+passaram. Nenhuma migration, função ou carga foi enviada ao Supabase/Turso
+remotos.
+
+### Verificação de plano e limites reais — 2026-12-01
+
+Consultas somente de leitura à conta confirmaram a diferença entre guardrails
+locais e cotas do provedor:
+
+- Turso CLI `v1.0.34`: organização `personal`, plano `starter`, overages
+  desabilitados; 5,0 GB de storage, 500M rows read, 10M rows written e 3,0 GB
+  de embedded syncs. Uso indicado: 16 kB de storage, menos de 0,1M leituras e
+  escritas. O banco `prova-social-content` tem 16 kB; consulta SQL confirmou
+  zero pacotes e zero bytes BLOB. A documentação diz que consultas acima das
+  cotas com overages desabilitados retornam `BLOCKED`, então o risco observado
+  é indisponibilidade, não cobrança automática. O site de preços usa o nome
+  `Free`, enquanto CLI/documentação de uso dizem `Starter`; a fatura do painel
+  permanece a fonte final para preço nominal.
+- Supabase: organização no plano `free`, projeto `Prova Social` ativo em
+  `sa-east-1`; banco com 13 MB de 500 MB permitidos (cerca de 2,6%), zero linhas
+  `content_files` para Turso e zero linhas `pending`. O projeto tem zero Edge
+  Functions implantadas. A organização já lista dois projetos ativos, que
+  esgotam a cota padrão de dois projetos Free; um terceiro projeto ativo exige
+  pausar/remover um dos atuais ou mudar de plano.
+- `turso db show` relata proteção contra exclusão desativada. A conta também
+  mostra 2/3 locations usadas, embora a única base listada tenha uma instância
+  em `aws-sa-east-1`. O significado desse contador não ficou explicado pela
+  documentação consultada; não criar réplicas antes de conferi-lo.
+- O CLI `supabase migration list --linked` mostrou
+  `20261201160000_turso_package_provider.sql` e
+  `20261202002736_turso_package_write_limits.sql` sem versão remota. Nenhuma
+  migration nem função foi publicada.
+
+A quota local de 1 GiB é um limite cumulativo de bytes comprimidos, não uma
+garantia de que o tamanho físico do banco Turso ficará abaixo de 1 GiB. Também
+não limita rows read, egress Supabase ou chamadas da Edge Function. Pela
+documentação de cobrança, Supabase Free inclui 500 mil invocações de Edge
+Functions por mês; cada invocação conta mesmo com resposta de erro (OPTIONS é
+excluído). Como o handler usa `verify_jwt=false` para permitir download público,
+o rate limit por usuário não limita invocações inválidas/sem sessão. A função
+também lê e interpreta o corpo JSON (até 6 MiB) antes de validar Auth. Não há
+invocações atuais desta função porque ela não está implantada, mas precisa de
+proteção upstream ou separação entre upload autenticado e download público
+antes do rollout.
+
+Fontes oficiais consultadas: [preços Turso](https://turso.tech/pricing),
+[uso e cobrança Turso](https://docs.turso.tech/help/usage-and-billing),
+[status do Turso Cloud](https://docs.turso.tech/feature-status),
+[cotas Supabase](https://supabase.com/docs/guides/platform/billing-on-supabase),
+[preço de invocações Edge](https://supabase.com/docs/guides/functions/pricing),
+[controle de custos Supabase](https://supabase.com/docs/guides/platform/cost-control)
+e [FAQ de cobrança Supabase](https://supabase.com/docs/guides/platform/billing-faq).

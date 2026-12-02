@@ -7,10 +7,39 @@ nivel: {correcao: 4, testes: 4, acoplamento: 3, clareza: 4, seguranca: 4, robust
 fonte_codigo: [lib/core/backend/attempt_draft_store.dart, lib/core/backend/local_exam_store.dart, lib/core/backend/local_exam_payload_store_io.dart, lib/core/backend/content_package_service.dart, lib/core/backend/attempt_sync_service.dart]
 sha: 05a8fc1aab92d43f58ad7da8b24e710f9874d281
 confianca: alta
-atualizado: 2026-11-04
+atualizado: 2026-12-02
 ---
 
 # Persistência local, backups e provas locais
+
+## Complemento de validação e correção — 2026-12-02
+
+- `LocalExam.offlineImageBytes` agora soma previews de páginas e bytes de
+  imagens Base64 de alternativas. O total é calculado a partir do tamanho
+  codificado, sem alocar uma cópia decodificada a cada atualização da
+  Biblioteca; Base64 malformado retorna erro explícito.
+- O teste de remoção/download verifica o total combinado: 200 bytes de previews
+  e 16 bytes de imagem de alternativa.
+- Foi adicionado teste de integração local usando diretório temporário real:
+  salva duas versões, corrompe o arquivo principal e confirma recuperação do
+  `.bak` com a versão anterior. A corrupção permanece no primário e os dados
+  continuam preservados no backup.
+- Os testes também cobrem round-trip discursivo e metadados, mudança de
+  resposta/rubrica/explicação na identidade da tentativa, preservação do
+  payload após falha e continuidade da fila depois de uma gravação falhar.
+- Validação: 32 testes direcionados passaram em `test/ux/local_exam_test.dart`,
+  `test/content_version_test.dart` e `test/local_payload_store_test.dart`;
+  analyzer, formatter e `git diff --check` passaram.
+- A validação ampliada também passou: `flutter analyze` sem issues e `flutter
+  test` com 590 testes aprovados e 4 skips.
+- Ainda não foi aplicado teto de descompressão ao payload agregado da
+  biblioteca: o teto remoto de 16 MiB não é compatível sem evidência com uma
+  biblioteca local composta por várias provas e imagens. Fazer isso exige um
+  limite de produto compatível ou armazenamento dividido por prova; não
+  bloquear bibliotecas existentes com um limite escolhido arbitrariamente.
+- O teste com diretório temporário valida o adapter de arquivos, mas não
+  substitui teste de `getApplicationSupportDirectory` em aparelho nem quota de
+  `SharedPreferences` no Web.
 
 ## Resumo
 
@@ -29,7 +58,7 @@ hash de tentativa invalida respostas quando só o gabarito muda. Classificação
 ## Escopo e método
 
 - Leitura integral de `lib/core/backend/attempt_draft_store.dart` (155 linhas),
-  `local_exam_store.dart` (419), `local_exam_payload_store_io.dart` (66),
+  `local_exam_store.dart` (496), `local_exam_payload_store_io.dart` (66),
   `local_exam_payload_store_stub.dart` (16), `local_exam_payload_store.dart` (10)
   e `content_package_service.dart` (48).
 - Leitura integral de `lib/core/backend/attempt_sync_service.dart` (578 linhas)
@@ -37,10 +66,12 @@ hash de tentativa invalida respostas quando só o gabarito muda. Classificação
 - Leitura de `lib/features/publish/publish_page.dart` (exportação/importação de
   JSON) e do aviso da biblioteca em `lib/features/home/home_page.dart:1501`.
 - Leitura dos testes `test/attempt_draft_store_test.dart`,
-  `test/ux/local_exam_test.dart` e `test/attempt_sync_service_test.dart`.
-- Não foi testado armazenamento real em Android/iOS/Web, quota de
-  `localStorage`, restauração de backup em aparelho nem migração de instalações
-  antigas. A análise é estática.
+  `test/ux/local_exam_test.dart`, `test/local_payload_store_test.dart` e
+  `test/attempt_sync_service_test.dart`.
+- Não foi testado o caminho real de `getApplicationSupportDirectory` em
+  Android/iOS, quota de `localStorage`, restauração de backup em aparelho nem
+  migração de instalações antigas. O teste file-backed mais recente usa
+  diretório temporário do sistema.
 
 ## O que faz de fato
 
@@ -52,9 +83,11 @@ hash de tentativa invalida respostas quando só o gabarito muda. Classificação
 | Compressão gzip com prefixo e SHA-256 | Funcional | `local_exam_store.dart:240-268`; `content_package_service.dart:16-30` |
 | Migração do formato em `SharedPreferences` | Funcional | `local_exam_store.dart:192-211` |
 | Leitura com fallback para backup | Funcional | `local_exam_store.dart:182-236` |
+| Recuperação de backup através do `LocalExamStore` file-backed | Testado | Teste com diretório temporário em `test/ux/local_exam_test.dart` |
 | Escrita serializada | Funcional | `local_exam_store.dart:287-307` |
 | Validação de 500 questões e 100 alternativas | Funcional | `local_exam_store.dart:76-93` |
 | Hash de tentativa por conteúdo | Funcional | `local_exam_store.dart:117-120` |
+| Métrica de imagens offline | Corrigida | Soma previews de página e imagens Base64 de alternativas em `local_exam_store.dart:51-69`; rejeita conteúdo inválido em `:236-244` |
 | Rascunho com fila e estado observável | Funcional | `attempt_draft_store.dart:59-125` |
 | Retry do rascunho após falha | Funcional | `attempt_draft_store.dart:110-125` |
 | Fila de entrega idempotente | Funcional | `attempt_sync_service.dart:144-195` |
@@ -228,18 +261,23 @@ restaurar exatamente a mesma prova no mesmo aparelho. Não há verificação de
 
 - `test/attempt_draft_store_test.dart` cobre ordem de gravação, flush durante
   nova alteração, falha/retry, leitura do formato v1 e `clientAttemptId` estável.
-- `test/ux/local_exam_test.dart:62-71` cobre invalidação por mudança de
-  alternativas; `:73-100` cobre persistência de metadados e intenção de
-  publicação; `:101-147` proteção de download ativo; `:148-168` compressão e
-  integridade; `:170-218` cursor e versões alternativas; `:219-231` migração;
-  `:232-245` escrita concorrente e recuperação de corrupção; `:247-268` prova
-  grande; `:269-299` falha de gravação e recuperação da versão válida.
+- `test/ux/local_exam_test.dart:83-92` cobre invalidação por mudança de
+  alternativas; `:94-110` rejeita Base64 inválido;
+  `:112-185` round-trip de metadados discursivos; `:187-238`
+  identidade de tentativa discursiva; `:254-306` remoção segura e cálculo
+  combinado de imagens offline; `:308-328` compressão e integridade; `:392-405`
+  escrita serializada e recuperação de corrupção em memória; `:407-427`
+  recuperação file-backed após corromper o primário; `:451-483` preservação de
+  payload e continuidade da fila após falha.
 - `test/attempt_sync_service_test.dart` cobre idempotência, duplicidade,
   conclusão local, finalização online/offline, visitante, reinício, erro
   permanente, backoff e falha de gravação da fila.
-- Não há teste de backup restaurável, quota Web, corrupção da fila, corrupção do
-  rascunho, bomba de descompressão, poda de resultados ou round-trip de
-  exportação/importação.
+- Não há teste de restauração em instalação nova, quota Web, corrupção da fila,
+  corrupção do rascunho, bomba de descompressão, poda de resultados ou
+  round-trip de exportação/importação. O teste file-backed cobre somente a
+  recuperação local da versão anterior. Testes file-backed, discursivos, de
+  falha de escrita/fila e de contagem de imagens offline foram adicionados em
+  2026-12-02, sem cobrir os demais itens pendentes.
 
 ## Riscos
 

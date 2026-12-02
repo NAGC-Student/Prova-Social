@@ -17,7 +17,12 @@ atualizado: 2026-11-04
 > decisões do scanner foram consolidadas e fechadas em [[Importação e OCR]];
 > detalhes ainda abertos continuam sinalizados.
 
-## Estado verificado do scanner (2026-11-04)
+## Fotografia histórica do scanner (2026-11-04)
+
+> Os estados de implementação neste bloco são um retrato de 2026-11-04 e foram
+> superados por mudanças posteriores. Para o estado atual, consulte
+> [[Importação e OCR]] e [[../00 - Central/Plano Mestre]]. As decisões de
+> produto abaixo permanecem sujeitas ao `AGENTS.md` e aos ADRs aceitos.
 
 O scanner foi auditado e sua especificação foi fechada em
 [[Importação e OCR]]. O que existe hoje:

@@ -7,14 +7,14 @@ nivel: {correcao: 0, testes: 0, acoplamento: 0, clareza: 0, seguranca: 0, robust
 fonte_codigo: [integration_test/ocr_engine_benchmark_test.dart, qa/run_ocr_benchmark.sh, test/fixtures/synthetic_two_column_80_questions.pdf, lib/core/import/ocr_service_native.dart]
 sha: 516a52aef8716991f0004767a13aef7faf655fb5
 confianca: alta
-atualizado: 2026-11-08
+atualizado: 2026-12-02
 ---
 
 # Benchmark de OCR
 
-> **Estado: pendente de execução em Android.** O harness existe e está
-> versionado; nenhum número desta nota foi medido ainda. Não remover uma pilha
-> de OCR antes de preencher a tabela e registrar o aparelho usado.
+> **Estado: executado em emulador Android em 2026-12-01 (horário local).**
+> Ambos os motores foram medidos no mesmo AVD e no mesmo PDF sintético. Isto
+> não é ground truth de prova real nem justifica remover uma pilha de OCR.
 > Decisão: [[../06 - Decisões/ADR/ADR-0011 - Tamanho de APK, modelos e componentes nativos|ADR-0011]].
 > Licença do fixture: [[../06 - Decisões/ADR/ADR-0007 - Licença do app e fixtures de terceiros|ADR-0007]].
 
@@ -29,7 +29,7 @@ cada palavra esteja correta.
 
 ## O que o harness mede
 
-Para cada motor, em um Android real:
+Para cada motor, em um Android real ou emulador:
 
 - tempo por página, incluindo renderização, JPEG e chamada nativa;
 - questões detectadas pelo parser após ordenação, limpeza de mobília e
@@ -93,14 +93,22 @@ flutter test integration_test/ocr_engine_benchmark_test.dart -d <device> \
 
 ## Resultados
 
-**Pendente de execução em Android.** Preencher uma linha por motor com data,
-aparelho, versão do app e os valores do JSON. Não copiar números de outra
-máquina nem estimar.
+Execução em 2026-12-01 no horário local (relatório gerado em
+2026-12-02 UTC), AVD Pixel 2, Android API 36, x86_64, resolução 720×1280,
+SwiftShader e um núcleo alocado. O fixture foi o PDF sintético de 8 páginas e
+80 questões; os valores abaixo vêm de `build/qa/ocr-benchmark.json`.
 
 | Motor | Data | Aparelho | Páginas | Questões | Alternativas | Ordem | ms/página | Falhas estruturais |
 | --- | --- | --- | ---: | ---: | ---: | --- | ---: | --- |
-| PaddleOCR | pendente | — | — | — | — | — | — | — |
-| ML Kit | pendente | — | — | — | — | — | — | — |
+| PaddleOCR | 2026-12-01 | AVD Pixel 2, API 36 | 8 | 80/80 | 400/400 | correta | 8.862 | 0 |
+| ML Kit | 2026-12-01 | AVD Pixel 2, API 36 | 8 | 80/80 | 371/400 | correta | 14.468 | 2: 29 alternativas ausentes; 5 questões com menos de 2 alternativas |
+
+O benchmark confirma que ambos os motores mantiveram a ordem e detectaram as
+80 questões do fixture. O ML Kit perdeu 29 alternativas; o Paddle recuperou
+400/400 neste PDF. É uma única execução de um documento sintético: não mede
+acurácia textual em provas reais, não compara aparelhos físicos e não avalia
+RAM, cold start ou consumo de bateria. Portanto, não remover nenhum motor com
+base somente nesses resultados.
 
 ## Gate
 

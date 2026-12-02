@@ -1,3 +1,5 @@
+> **Fonte histórica consolidada (2026-12-01):** contratos e trabalho restante foram resumidos no [Plano Mestre](../../knowledge-base/00%20-%20Central/Plano%20Mestre.md), Lote 3. Esta fonte contém duplicações e placeholders; não é uma fila vigente. A implementação parcial no checkout não valida o corpus nem os gates experimentais.
+
 # Plano de Implementação: ML Local — Classificador de Bancas + Eficiência de Recursos
 
 ## Contexto

@@ -7,8 +7,112 @@ nivel: {correcao: 4, testes: 3, acoplamento: 3, clareza: 3, seguranca: 4, robust
 fonte_codigo: [supabase/migrations, supabase/tests, scripts/local_db_test.sh, docs/historico/sql]
 sha: 05a8fc1aab92d43f58ad7da8b24e710f9874d281
 confianca: alta
-atualizado: 2026-11-08
+atualizado: 2026-12-01
 ---
+
+## Revalidação em 2026-12-01
+
+- Na auditoria anterior, o projeto remoto `Prova Social` registrava migrations
+  até `20261201013523_scale_safety_and_index_cleanup.sql`. Em 2026-12-01, após
+  pedido explícito para executar, as cinco migrations pendentes foram aplicadas
+  em sequência; a versão remota agora é `20261201131729`.
+- As cinco migrations remotas foram recuperadas para o checkout e renomeadas
+  para as versões registradas (`20261201131658`–`20261201131729`). A SQL da
+  última versão foi comparada byte a byte; `supabase migration list --linked`
+  mostra somente `20261201160000_turso_package_provider.sql` pendente.
+  `supabase db push --dry-run --linked` não conecta sem
+  `SUPABASE_DB_PASSWORD`. A tentativa de aplicação via Management API foi
+  cancelada na confirmação do cliente; nenhuma SQL foi executada.
+- Turso `prova-social-content`, schema e secrets foram provisionados; um teste
+  HTTPS real de escrita/leitura passou e o BLOB temporário foi removido.
+  A migration Postgres do provedor ainda não foi aplicada e a Edge Function
+  ainda não foi publicada.
+- A consulta atual dos advisors completou os checks de segurança, performance
+  e saúde. Permanecem avisos: proteção contra senhas vazadas desabilitada,
+  seis RPCs `SECURITY DEFINER` acessíveis a `authenticated` (contratos de
+  publicação/tentativa já descritos acima) e dois pares de índices duplicados
+  em `attempt_answers` e `favorites`. Não removi índices remotamente sem
+  revisão de dependências e migration própria.
+- O banco Supabase local estava uma migration atrás; `supabase db lint --local`
+  apontou `publish_exam` referindo `correct_index` diretamente em `questions`,
+  coluna removida quando o gabarito foi movido para `private.question_keys`.
+  O banco local estava vazio (sem provas, questões, tentativas ou respostas).
+  Apliquei localmente a migration pendente já existente e confirmei que o erro
+  desapareceu.
+- A revalidação encontrou um defeito funcional em
+  `publish_exam_with_metadata`: o parâmetro `p_media` era ignorado. O caminho do
+  app que publica prova com banca/instituição/instância e imagens perdia as
+  associações de mídia. A migration
+  `20261201131658_fix_metadata_publication_media.sql` agora delega a publicação
+  à RPC validada `publish_exam_with_media`, preservando os metadados numa etapa
+  transacional posterior. `supabase/tests/social_schema.sql` cobre asset,
+  posição, questão e texto alternativo.
+- `sh scripts/local_db_test.sh`: passou aplicando todas as migrations e rodando
+  os testes de schema/RLS, hardening, idempotência e concorrência, incluindo a
+  regressão de mídia com metadados.
+- Após aplicar as duas migrations pendentes ao Supabase local: `supabase db lint
+  --local --fail-on error` não encontrou erros de schema;
+  `supabase db advisors --local --type all --level warn` não encontrou avisos.
+- Na consulta remota anterior, os advisors relatavam seis RPCs `SECURITY DEFINER` executáveis
+  por `authenticated` (esperado para publicação e entrega autenticadas), RLS
+  sem policy em `private.question_keys` (intencional: acesso só pelas RPCs),
+  proteção de senha vazada desativada e 26 índices sem uso observado. Não removi
+  índices com base em estatísticas de um ambiente de baixo tráfego. Essas
+  observações são da consulta anterior à aplicação remota das migrations.
+
+## Atualização 2026-12-01 — privilégios explícitos por ação
+
+A leitura do catálogo remoto mostrou que as policies de RLS filtravam linhas,
+mas várias tabelas ainda davam `INSERT`, `UPDATE`, `DELETE`, `TRIGGER` e
+`REFERENCES` amplos às roles `anon` e `authenticated`. RLS protege linhas, não
+quais colunas um cliente pode alterar nem se ele pode chamar a operação.
+
+A migration `20261201131729_restrict_client_database_permissions.sql` revoga
+esses grants e os repõe por ação e coluna. Novas tabelas públicas criadas por
+`postgres` passam a nascer sem acesso da API. Provas, questões, versões de
+conteúdo, tentativas e respostas só mudam pelos RPCs validados; gabaritos
+continuam no schema privado. Perfis permitem alterar apenas os campos de
+perfil, favoritos e follows mantêm operações próprias, coleções e comentários
+respeitam o dono, e moderação altera só status e auditoria. Metadados de pacote
+são insert-only para o dono da prova. Votos individuais deixaram de ser
+públicos; uma contagem pública deverá usar agregação sem expor eleitores.
+
+Também bloqueei excluir mídia ainda vinculada a uma prova, tanto na tabela
+`media_assets` quanto na policy de exclusão de objetos do Storage. Objetos sem
+referência ainda podem ser removidos pelo dono para permitir limpeza de upload
+incompleto.
+
+### Contrato de ações por perfil
+
+| Perfil | Pode fazer | Limites aplicados no banco |
+|---|---|---|
+| Visitante (`anon`) | Ler catálogo público, questões permitidas, tópicos, comentários visíveis, coleções públicas, mídias publicadas e pacotes prontos | Sem grants de escrita; RLS esconde rascunhos, dados privados e registros pendentes. Não lê tentativas, denúncias, gabaritos nem votos individuais |
+| Usuário (`authenticated`) | Editar campos do próprio perfil; salvar prova; seguir tópico/perfil; criar e organizar coleções; comentar, votar e denunciar; ler própria atividade | RLS restringe linhas ao dono. Grants limitam colunas; comentário público só aceita estado visível, voto só grava o próprio usuário |
+| Autor de prova | Publicar e validar prova por RPC; anexar mídia própria à prova; registrar pacote da própria prova/versão | Sem escrita direta em `exams`, `questions`, `exam_versions`, `attempts` ou `attempt_answers`; pacote é insert-only; mídia referenciada não pode ser apagada |
+| Moderador | Consultar denúncias e alterar campos de moderação | `private.is_moderator()` valida papel; update concede só status e trilha de auditoria, e a policy exige que o moderador assine a ação |
+| Serviço confiável | Criar perfis por trigger e operações de manutenção | `service_role` e credenciais privilegiadas ficam fora do app; não são usadas como atalho para requests de usuário |
+
+As permissões do autor somam-se às do usuário autenticado; os perfis não
+concedem uma operação genérica de edição. A interface precisa mostrar somente
+as ações correspondentes e tratar falha da policy como erro, sem simular
+sucesso. A auditoria de telas e transições fica para a etapa posterior do fluxo.
+
+A migration foi aplicada ao Supabase local e, após autorização explícita do
+usuário em 2026-12-01, ao projeto remoto junto das quatro migrations anteriores
+pendentes (`fix_metadata_publication_media`, `optimize_comment_read_rls`,
+`index_referencing_foreign_keys` e `content_package_versioning`). O remoto
+continua com 13 MB e 0 provas, 0 mídias e 0 pacotes; a verificação confirmou que
+`anon` e `authenticated` não podem atualizar provas, o cliente não pode alterar
+metadados de pacotes, votos não são legíveis por visitantes e a policy do
+Storage protege objetos referenciados. `scripts/local_db_test.sh` cobre
+operações permitidas e negadas, privilégio de coluna, gabarito, votos privados,
+pacote imutável e mídia anexada. A suíte,
+`supabase db lint --local --fail-on error` e advisors locais passaram. O banco
+local continuou com 450 provas, 16.130 questões e 117 MB após a aplicação.
+Os seis avisos remotos sobre RPCs `SECURITY DEFINER` seguem intencionais: cada
+RPC autenticada valida o usuário e é o caminho de publicação/tentativa; não
+foram removidos nesta alteração. A proteção de senha vazada é configuração de
+Auth remota e ainda está desativada.
 
 > **Atualização 2026-11-08.** O SQL social e o de pacotes foram promovidos a
 > `supabase/migrations/202611070001_social_graph.sql` e
@@ -392,7 +496,7 @@ completado com as entidades que o produto exige.
 - Área 14 para CI, testes SQL e caos.
 - Decisão de produto sobre verificação de fonte, retenção e exclusão de conta.
 
-## O que não foi verificado
+## O que não foi verificado na auditoria inicial (2026-11-30)
 
 - Estado real do projeto Supabase (quais migrations foram aplicadas no remoto).
 - `supabase db reset` e `supabase test db` neste repositório.
@@ -576,3 +680,257 @@ Próximos passos, nesta ordem:
 4. **P1 — drift remoto:** reconciliar objetos extras individualmente, com
    inventário e revisão de dependências; não aplicar o SQL de `db diff` como
    migration de produção.
+
+## 2026-12-01 — carga sintética local com corpus
+
+A lacuna de carga foi coberta **somente no Supabase local**. O utilitário
+`scripts/local_db_corpus_loadtest.py` consome os JSONs normalizados do corpus,
+replica 100 vezes os 45 documentos elegíveis e marca títulos/descrições como
+`[LOCAL LOADTEST]`. Resultado: 20.000 usuários, 4.500 provas públicas com
+fonte não verificada, 161.300 questões, 500.000 tentativas sem pontuação,
+1.877.777 respostas com correção `NULL`, 160.000 favoritos, 80.000 follows de
+tópicos, 100.000 follows de perfis, 20.000 coleções, 200.000 itens, 100.000
+comentários, 400.000 votos e 10.000 denúncias. O banco ficou em 1.100 MB.
+
+O corpus não tinha revisão humana ou gabaritos confiáveis: portanto esta carga
+não inventa acertos, notas nem explicações. PDFs não foram copiados. Os
+documentos seguem como não verificados e a carga não deve ser publicada como
+conteúdo real. Para remover apenas as linhas geradas por este utilitário,
+execute `python3 scripts/local_db_corpus_loadtest.py --clear` com o Supabase
+local ativo.
+
+O plano público de leitura de comentários exibia varredura sequencial em
+`questions` por causa da RLS. A migration local
+`20261201131705_optimize_comment_read_rls.sql` adiciona
+`internal.is_public_question(uuid)` como helper `SECURITY DEFINER`, com busca
+por chave e sem conceder uso do schema `private`; a policy usa o helper. Após
+a carga, feed de 50 provas usou `exams_catalog_idx` (0,256 ms), questões
+selecionadas usaram índice único por prova/posição (0,085 ms), comentários
+usaram `question_comments_question_created_idx` sem varrer a tabela inteira
+de questões (1,012 ms), histórico de tentativas usou índice do usuário
+(0,129 ms). São medições pontuais locais, não SLOs.
+
+Um `pgbench` de leitura com 32 clientes por 15 s completou 43.899 transações,
+com 2.930 TPS, latência média de 10,912 ms e zero falhas; as consultas
+individuais ficaram entre 0,555 e 2,179 ms no relatório. `supabase db lint
+--local --fail-on error`, advisors local e `scripts/local_db_test.sh`
+passaram. O banco local está populado; a lista de migrations ainda mostra as
+duas migrations de dezembro somente na instalação local. Nenhum carregamento
+ou aplicação dessas migrations foi feito no Supabase remoto. Esta carga mede
+um cenário sintético de leitura/volume, não substitui teste de pico com
+clientes reais nem valida o contrato de publicação do corpus.
+
+## 2026-12-01 — perfil compacto e espaço recuperável
+
+A carga de 100 réplicas acima era desproporcional para o uso contínuo local:
+os mesmos textos do corpus eram repetidos 100 vezes, elevando o banco a
+1.100 MB. O carregador agora oferece `--profile compact` (padrão) e
+`--profile full`. O perfil compacto mantém 50 mil tentativas e 187.777
+respostas, com 5 mil usuários, 450 provas (10 réplicas), 16.130 questões e
+10 mil comentários. Após substituir a carga grande, o banco local ficou em
+117 MB — redução aproximada de 89% —, preservando volume útil de tentativas e
+respostas. `full` continua disponível para testes locais intencionais de
+escala maior.
+
+A troca revelou FKs sem índice de suporte em `attempt_answers.question_id`,
+`exams.author_id` e `favorites.exam_id`. A migration
+`20261201131712_index_referencing_foreign_keys.sql` adiciona esses índices;
+sem eles, a exclusão em cascata da carga demorou vários minutos. A limpeza
+apaga tentativas e respostas em lote e executa `VACUUM FULL` nas tabelas de
+maior volume, recuperando espaço físico: a base caiu de 1.100 MB para 19 MB
+vazia antes da carga compacta. `--clear` remove somente os registros
+identificados pelo utilitário e recupera espaço local. Não aplicar essas
+migrations no remoto como parte desta rodada.
+
+Verificação do perfil compacto: contagens conferidas no Supabase local;
+`supabase db lint --local --fail-on error`, advisors local,
+`scripts/local_db_test.sh`, `py_compile` e `git diff --check` passaram. O
+advisor local não apontou problemas. Os 117 MB incluem índices e metadados do
+banco local; não são estimativa direta do armazenamento de produção.
+
+## 2026-12-01 — versionamento e provedor dos pacotes
+
+A migration `20261201131720_content_package_versioning.sql` adiciona
+`content_files.exam_version_id`; pacotes legados podem continuar com a coluna
+nula, e novos pacotes Turso precisam apontar para uma versão existente da prova.
+As migrations até `20261201131729` foram aplicadas ao Supabase remoto em rodada
+anterior e verificadas por consulta read-only. A nova migration
+`20261201160000_turso_package_provider.sql` ainda não foi aplicada remotamente.
+
+A migration nova substitui a constraint de provedor e a policy de INSERT:
+mantém `supabase_storage` para compatibilidade, aceita `turso` somente com
+chave canônica `turso/<owner>/exams/<exam>/versions/<version>/content/<sha>.json.gz`
+e não aceita provedores removidos. Ela aborta se houver metadados de um
+provedor não suportado; nenhum dado será reclassificado silenciosamente.
+`social_schema.sql` cobre aceitação Turso e rejeição do provedor removido.
+
+`supabase/functions/turso-packages` autentica uploads pela API Auth e consulta
+prova/versão usando a chave publicável e o JWT do chamador. Como clientes não
+podem provar que um BLOB existe, a migration revoga INSERT direto em
+`content_files`; a Edge Function usa `SUPABASE_SERVICE_ROLE_KEY` somente no
+servidor para registrar metadados depois das verificações de Auth, autoria,
+versão, gzip e hash. Para download de visitante, a função usa identidade anon
+somente para a consulta de metadados: conteúdo privado continua invisível pela
+RLS. Token Turso e service-role nunca chegam ao aplicativo. A configuração
+`verify_jwt = false` é necessária para leitura pública com chave publicável; a
+função valida sessão nos uploads e delega visibilidade de download ao Supabase.
+
+Validação local: sete testes Node da função e a suíte PostgreSQL isolada
+passaram após a última edição do schema. O banco/schema Turso e os secrets estão
+configurados remotamente; o teste HTTPS real de escrita/leitura também passou.
+O esquema independente está em `turso/migrations/0001_content_packages.sql`.
+Ainda faltam aplicar a migration Postgres do provedor e publicar a função. A
+tentativa de aplicação via Management API foi cancelada na confirmação do
+cliente; não contornar essa confirmação por outro caminho.
+
+A Edge Function mantém payload até 4 MiB comprimidos/16 MiB expandidos e
+confere JSON, gzip, SHA-256, dono e versão. BLOBs não são apagados
+automaticamente quando a linha Supabase é removida; limpeza confiável de conta
+é requisito antes de liberar exclusão de usuários. No momento da primeira
+redação, o plano Turso ainda não havia sido conferido; a consulta posterior
+registrada abaixo confirmou `starter`, overages desabilitados e as cotas atuais.
+Turso Database on Turso Cloud permanece em opt-in beta; usar libSQL estável até
+uma decisão explícita em contrário. Ver
+[[../../06 - Decisões/ADR/ADR-0018 - Entrega de pacotes estruturados pelo Turso|ADR-0018]].
+
+## 2026-12-01 — carga máxima controlada
+
+O perfil `full` do carregador local foi executado depois de limpar apenas as
+linhas `LOADTEST` do perfil compacto. Foram carregados 20.000 usuários, 4.500
+provas, 161.300 questões, 500.000 tentativas, 1.877.777 respostas, 160.000
+favoritos, 80.000 follows de tópicos, 100.000 follows de perfis, 20.000
+coleções, 200.000 itens, 100.000 comentários, 400.000 votos e 10.000 denúncias.
+O banco local ficou em 856 MB. As questões mantêm procedência de extração
+automática; o carregamento não cria gabaritos ou pontuações confiáveis. Para
+limpar somente essa carga: `python3 scripts/local_db_corpus_loadtest.py --clear`.
+`full` é o maior perfil definido pelo utilitário, não uma tentativa de ocupar
+todo o disco ou encontrar o limite físico do host.
+
+O script agora confirma o container local `supabase_db_Prova-Social`, a porta
+Postgres 54322 e uma consulta via `supabase db query --local`. Isso substitui
+`supabase status`, que falhava por procurar o container com nome em minúsculas
+apesar da instância local ativa. O perfil `full --dry-run` confirmou o volume
+antes da escrita.
+
+Um workload de leitura somente, com catálogo, questões, comentários e histórico
+de tentativas sob `anon`/`authenticated` e RLS, rodou por 15 s em cada nível:
+8 clientes = 1.289,5 TPS / 6,19 ms; 16 = 1.367,9 TPS / 11,67 ms; 32 =
+1.265,2 TPS / 25,21 ms; 48 = 1.317,6 TPS / 36,23 ms. Todas as transações
+passaram. O plateau de ~1,3 mil TPS e a latência crescente mostram contenção
+local; não são SLO de produção: teste curto, cache aquecido, máquina local
+(8 CPUs, limite PostgreSQL de 100 conexões), sem tráfego de rede móvel. A
+consulta de catálogo escolheu `exams_catalog_idx` com sort incremental; questões
+e tentativas usaram seus índices por prova/posição e usuário/tempo, e
+comentários usaram `question_comments_question_created_idx` com a policy
+`internal.is_public_question`.
+
+No Turso remoto, 32 BLOBs temporários de 4 MiB (limite por linha) totalizaram
+128 MiB: inserção em 4,26 s e leitura completa de um BLOB em 5,36 s via CLI
+(retorno hexadecimal de 16,8 MB). A carga foi removida em `finally` e a
+verificação confirmou zero linhas/bytes, 16 kB de armazenamento. Os bytes eram
+`zeroblob`, portanto isso mede a camada de armazenamento, não valida gzip,
+upload pela Edge Function ou latência do app. O plano da conta Turso continua
+não confirmado; por isso o teste foi limitado a 128 MiB. O Supabase hospedado
+não recebeu dados sintéticos; uma leitura posterior confirmou 0 usuários e
+provas sintéticas, 0 provas totais e 0 metadados em `content_files`. Somente o
+banco local foi populado.
+
+## 2026-12-01 — povoamento atual do corpus sem publicação
+
+Após o ensaio de carga, o perfil `full` foi removido pelo comando seletivo
+`--clear`. O perfil `corpus` do mesmo utilitário agora insere uma única cópia
+dos 45 documentos elegíveis e 1.613 questões, com 45 versões. Dez itens
+inválidos foram ignorados. O banco local ficou em 22 MB.
+
+As provas têm `source_type=unverified`, título `[LOCAL LOADTEST]`, estado
+`draft` e `is_public=false`; uma consulta sob o papel `anon` confirmou zero
+linhas visíveis. Foram verificados zero gabaritos, tentativas, respostas,
+comentários e favoritos; o perfil também desabilita follows e coleções. O
+utilitário não copia PDFs. A extração não é ground truth e permissões de
+redistribuição são desconhecidas para parte das fontes; por isso, esse
+povoamento ficou somente no Supabase local, sem envio ao Supabase hospedado ou
+ao Turso. As métricas do perfil `full` acima permanecem evidência histórica,
+não descrevem o banco atual.
+
+Validação: `python3 -m py_compile scripts/local_db_corpus_loadtest.py`,
+`--profile corpus --dry-run`, consulta de contagens/proveniência e leitura sob
+`anon` passaram. As 45 provas atuais estão marcadas como teste local; a consulta
+confirmou que não há provas adicionais nessa base.
+
+## 2026-12-01 — compactação do banco de teste
+
+Depois de remover o perfil `full`, `public.question_reports` tinha zero linhas,
+mas os índices retinham 4.464 kB. Um `VACUUM FULL ANALYZE` exclusivamente no
+Supabase local reduziu a relação para 56 kB e o banco de 22 MB para 17 MB. A
+causa era espaço de índice retido após excluir denúncias sintéticas, não
+crescimento do corpus. `clear_sql()` agora também recompõe essa tabela.
+
+`VACUUM FULL` obtém lock exclusivo; o uso aqui foi pontual e local. Não o tratar
+como rotina de produção. Em produção, acompanhar bloat/autovacuum e programar
+manutenção somente após medir impacto e janela.
+
+## 2026-12-01 — cotas e reserva de escrita Turso
+
+A migration local `20261202002736_turso_package_write_limits.sql` adiciona
+configuração privada de limites, contadores por usuário e global, controle de
+taxa e slots imutáveis para os pacotes. A função de reserva valida autenticação,
+propriedade da prova e versão; a linha `pending` e os contadores de uso são
+gravados atomicamente. Uma mesma chave/hash pode ser retomada; conteúdo diferente
+no slot único é conflito. A Edge Function chama o RPC autenticado de rate limit,
+reserva via `service_role`, escreve o BLOB no Turso e marca o metadado como
+`ready` somente após sucesso. O estado `pending` não é visível por leitura
+pública.
+
+Os limites iniciais são 10 pedidos/minuto por usuário, 40 pacotes e 64 MiB por
+usuário/mês-calendário UTC, além de 100.000 pacotes e 1 GiB globais. O tamanho
+continua limitado a 4 MiB comprimidos e 16 MiB expandidos por pacote. São
+valores provisórios, ajustáveis na configuração privada; a conta atual mostra
+5 GB de armazenamento no Turso, mas a quota mede bytes comprimidos cumulativos,
+não o espaço físico usado. Os contadores globais não diminuem automaticamente
+porque o token atual não permite apagar BLOBs. Até existir limpeza segura e
+reconciliação comprovada, uma falha depois da reserva pode deixar uma linha
+`pending` ocupando quota; não se deve liberar contador manualmente sem confirmar
+a remoção correspondente no Turso.
+
+`sh scripts/local_db_test.sh` passou nesta rodada, incluindo quotas, privilégios,
+visibilidade de `pending`, idempotência e corrida em duas sessões (um resultado
+`reserved`, um `existing`, uma linha e um único incremento). `node --test
+supabase/functions/turso-packages/handler.test.mjs` passou com 10 casos. A
+migration e a função permanecem apenas no checkout: nenhum deploy ou migration
+remota foi executado. Seguem pendentes reconciliação/alertas e teste em staging.
+
+## 2026-12-01 — estado remoto e planos confirmados
+
+Consultas somente de leitura confirmaram:
+
+- Organização Supabase no plano `free`; o projeto `Prova Social` está
+  `ACTIVE_HEALTHY`, região `sa-east-1`, com 13 MB de banco frente ao limite de
+  500 MB. A organização lista dois projetos ativos, que usam a cota padrão de
+  dois projetos Free. `content_files` não tem metadados Turso (`0` total, `0`
+  `pending`), e a lista remota de Edge Functions está vazia.
+- `supabase migration list --linked` mostra
+  `20261201160000_turso_package_provider.sql` e
+  `20261202002736_turso_package_write_limits.sql` sem versão remota. Não houve
+  aplicação remota; o status descrito antes para apenas a migration do
+  provedor era a fotografia anterior à nova migration local.
+- Turso CLI `v1.0.34` mostra organização `personal`, plano `starter` e
+  `Overages disabled`, com 16 kB de storage, menos de 0,1M rows read/written e
+  zero BLOBs no banco. A documentação de uso diz que consultas acima das cotas
+  resultam em `BLOCKED`; o limite impede overage financeiro configurado, mas
+  ainda pode bloquear o serviço.
+
+O gasto atual das duas features de entrega é zero porque a Edge Function não
+está publicada. Na organização Free do Supabase, a cota documentada inclui
+500 mil invocações mensais; cada status HTTP conta e OPTIONS não é cobrado. O
+Spend Cap só existe no Pro, enquanto excesso contínuo no Free pode gerar
+restrições de serviço. Como a função mista precisa permitir downloads públicos,
+`verify_jwt=false`; logo o limite por usuário protege uploads válidos de Turso,
+mas não limita invocações sem sessão. O handler também lê e interpreta JSON de
+até 6 MiB antes de validar Auth. Antes do deploy, escolher uma proteção
+upstream ou separar a rota de upload autenticado da rota pública de download.
+
+Fontes: [billing Supabase](https://supabase.com/docs/guides/platform/billing-on-supabase),
+[custo e Spend Cap](https://supabase.com/docs/guides/platform/cost-control),
+[pricing de Edge Functions](https://supabase.com/docs/guides/functions/pricing),
+[uso Turso](https://docs.turso.tech/help/usage-and-billing) e
+[status de recursos Turso](https://docs.turso.tech/feature-status).

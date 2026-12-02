@@ -64,6 +64,7 @@ O template está em [[ADR|ADR]]. A síntese que originou a lista está em
 | ADR-0010 | Comunidades, moderação e ciclo de vida | 11, 12 | Média | aceito |
 | ADR-0011 | Tamanho de APK, modelos sob demanda e componentes nativos | 13, 17 | Média | aceito |
 | ADR-0012 | Acessibilidade, tema claro/escuro e meta de contraste | 14, 16 | Média | aceito |
+| ADR-0018 | Entrega de pacotes estruturados pelo Turso | 7, 10, 12 | Média | aceito; rollout externo pendente |
 
 ## Pendências e etapas futuras
 
@@ -98,6 +99,7 @@ Criados em 2026-11-05; aceitos em 2026-11-07:
 - [[ADR-0010 - Comunidades, moderação e ciclo de vida|ADR-0010 — Comunidades, moderação e ciclo de vida]]
 - [[ADR-0011 - Tamanho de APK, modelos e componentes nativos|ADR-0011 — Tamanho de APK, modelos e componentes nativos]]
 - [[ADR-0012 - Acessibilidade, tema e contraste|ADR-0012 — Acessibilidade, tema e contraste]]
+- [[ADR-0018 - Entrega de pacotes estruturados pelo Turso|ADR-0018 — Entrega de pacotes estruturados pelo Turso]]
 
 A tabela acima mantém o texto original da proposta. Dois títulos de arquivo
 foram ajustados ao que a medição mostrou, e a correção está no `## Contexto`

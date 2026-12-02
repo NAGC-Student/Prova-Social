@@ -18,7 +18,7 @@ requisitos sem autorização.
 - [[../05 - Qualidade/Critério de Prontidão para Refatoração Global|Critério de prontidão]] — responde "já dá para planejar o app novo?".
 - [[../09 - Auditoria/Síntese da Refatoração|Síntese da Refatoração]]
 - [[Roadmap]]
-- [[Plano Mestre]]
+- [[Plano Mestre]] — fonte única vigente de execução; substitui planos soltos e roadmaps anteriores.
 - [[../08 - Agentes/Progresso|Progresso]]
 - [[../09 - Auditoria/Inventário|Inventário]]
 - [[../09 - Auditoria/Hipóteses|Hipóteses]]

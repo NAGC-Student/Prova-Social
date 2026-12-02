@@ -1,3 +1,5 @@
+> **Fonte histórica consolidada (2026-12-01):** tarefas e requisitos aproveitados estão no [Plano Mestre](../../knowledge-base/00%20-%20Central/Plano%20Mestre.md), Lotes 1 e 5. Evidências de partida são antigas; sugestões não aprovadas e temas claros não substituem o `AGENTS.md`/ADRs. Não executar este plano em paralelo.
+
 # Plano de Implementação — Princípios de UX e Animação (Prioridade P0)
 
 **Base:** Análise do usuário + Auditoria existente (`.kilo/plans/1794442218636-auditoria-ui-ux.md`) + `AGENTS.md`
