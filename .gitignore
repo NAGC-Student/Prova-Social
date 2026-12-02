@@ -47,6 +47,10 @@ android/key.properties
 
 # Supabase CLI local metadata
 supabase/.temp/
+supabase/functions/.env
+
+# Agent skills are installed from skills-lock.json; keep vendored references local.
+.agents/skills/
 
 # QA Node dependencies
 qa/integration/node_modules/
