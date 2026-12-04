@@ -32,12 +32,15 @@ atualizado: 2026-12-04
 - **Verificações locais:** harness PostgreSQL passou nos contratos de
   busca/RLS; `flutter analyze` e `dart format --set-exit-if-changed` passaram.
   `flutter test`: 656 aprovados e 4 ignorados por dependerem de arquivos de
-  prova opcionais. Nenhuma migration foi aplicada ao Supabase remoto.
+  prova opcionais; `flutter build web --release` também passou. Nenhuma
+  migration foi aplicada ao Supabase remoto.
+- **Entrega:** commit `912376e` enviado para `origin/feat/adrs-2026-11`.
 
 ## Closeout verificável — 2026-12-04
 
-Branch `feat/adrs-2026-11`, HEAD `2fe2719`, com alterações não commitadas. Nenhum
-commit, push, tag ou release foi executado.
+Snapshot anterior à revisão integrada abaixo: branch `feat/adrs-2026-11`, HEAD
+`2fe2719`, com alterações não commitadas naquele momento. Essa fotografia foi
+superada pelo commit `912376e`; não houve tag nem release.
 
 - **Raios do card de Publicar (#3):** `_PublishChoice` deixou de usar literais
   `24`/`21` e passou a usar `AppRadius.card`/`AppRadius.md`
