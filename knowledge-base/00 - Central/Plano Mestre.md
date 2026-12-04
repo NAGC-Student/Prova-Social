@@ -2,7 +2,7 @@
 tipo: plano
 area: produto e engenharia
 status: PLANEJAMENTO
-atualizado: 2026-12-02
+atualizado: 2026-12-04
 fonte_normativa: ../../AGENTS.md
 ---
 
@@ -367,3 +367,145 @@ executado ou em relatório histórico.
   antes de editar provas versionadas, validação remota/dispositivo e fronteira
   reproduzível/licenciada do sub-repositório do corpus.
 - Nenhum commit, push, tag, release ou publicação foi feito.
+
+### Lotes A–C do plano UX primeiro contato — 2026-12-03
+
+- **Lote A (onboarding):** quatro slides do ciclo, mini-demo real rotulado,
+  ilustrações estáticas com `IgnorePointer`/`ExcludeSemantics`, barra inferior
+  empilhada, rolagem e sem altura fixa
+  (`lib/features/onboarding/onboarding_page.dart:24-55`, `:106-111`, `:410-414`;
+  `lib/features/onboarding/onboarding_illustrations.dart:55-94`).
+  Testes: `test/onboarding_flow_test.dart` (9) e
+  `test/onboarding_responsive_test.dart` (4), incluindo 320×568 com texto 2×.
+- **Lote B (confiança/visitante):** salvar persistente com login contextual e
+  retomada, detalhe honesto, estados vazios do visitante, Perfil com destinos
+  reais, “Ajuda / sobre” com versão real e login desktop fechável
+  (`lib/features/home/home_page.dart:267-345` retomada; `:376-379` abre o login;
+  `lib/features/home/exam_details.dart:219-261`;
+  `lib/features/home/profile_page.dart:84-98`;
+  `lib/features/home/sync_status_sheet.dart:21-60`;
+  `lib/features/home/about_dialog.dart:7-21`;
+  `lib/features/auth/auth_page.dart:38-47` fecha ao receber sessão e `:250-255`
+  botão “Fechar”).
+  Testes: `test/ux/save_exam_test.dart`, `test/ux/auth_page_test.dart`,
+  `test/ux/navigation_consistency_test.dart`.
+- **Lote C (primeiro contato/hierarquia):** `BrandLoading` no `AuthGate`, banner
+  de atualização não bloqueante após onboarding, Home com largura máxima e sem
+  card externo, Explorar sem título duplicado, remoção de navegação morta,
+  glossário do fluxo, privacidade antes da escolha em Publicar e raio 12 em
+  `StudySurface`
+  (`lib/features/auth/auth_gate.dart:108-109`;
+  `lib/core/update/update_gate.dart:41-101`;
+  `lib/features/home/home_feed.dart:57-58`;
+  `lib/features/search/search_page.dart:661`, `:672`;
+  `lib/core/widgets/emerald_backdrop.dart:44`, `:77`).
+  Testes: `test/ux/brand_loading_test.dart`, `test/ux/update_banner_test.dart`,
+  `test/ux/home_layout_test.dart` e ajustes em busca/filtros/navegação.
+- **Lote D (verificação):** suíte completa com 639 aprovados/4 ignorados,
+  `dart format` 185/0, `flutter analyze` sem issues e `bash qa/run_static.sh`
+  exit 0. Nenhum regressão de produto foi necessária. A matriz manual completa
+  (tablet 800×1280, leitor de tela, aparelho físico, offline real e atualização
+  real) permanece não verificada por falta de dispositivo/navegador.
+- Grafo documental: [[Estado Atual]] foi atualizado com evidência; o onboarding
+  híbrido ganhou [[../06 - Decisões/ADR/ADR-0019 - Onboarding híbrido com mini-demo interativo|ADR-0019]]
+  com status **proposto**.
+- Nenhum commit, `git add`, stash, push, tag, release ou publicação foi feito.
+
+### Ajustes após feedback do responsável — 2026-12-04
+
+- A questão fictícia interativa do slide de resolução foi removida; a ilustração
+  do Modo Foco agora não contém enunciado nem alternativas. A decisão atualizada
+  está em [[../06 - Decisões/ADR/ADR-0019 - Onboarding híbrido com mini-demo interativo|ADR-0019]].
+- O visitante pode abrir Importar/Criar e manter rascunhos privados. Login é
+  solicitado ao publicar para todos ou sincronizar entre dispositivos.
+- Análise Flutter e build web passaram. Testes automatizados não foram
+  executados nesta atualização.
+- A busca/catálogo remoto falhou durante a prévia; Focus Mode e revisão com uma
+  prova real continuam pendentes de inspeção.
+
+### Pendências explícitas após os lotes A–D — 2026-12-03
+
+Itens do plano que **não** foram resolvidos e não podem ser apresentados como
+concluídos:
+
+1. Pré-configuração de cronômetro antes de iniciar a prova (AGENTS §8); hoje os
+   controles ficam dentro do Focus Mode.
+2. Perfil completo com temas seguidos, atividade, publicados, coleções e
+   estatísticas reais (AGENTS §6).
+3. Aba de imagens de provas (ADR-0006/ADR-0007); a galeria existente é somente
+   leitura e limitada a figuras extraídas do PDF.
+4. Comunidades dinâmicas, moderação e busca social (ADR-0010).
+5. Reescrita do parser/OCR e validação contra prova real autorizada de 80
+   questões.
+6. Revisão do site/PWA além de manter os testes existentes verdes.
+7. Validação manual em tablet, leitor de tela, redução de movimento real,
+   offline real e atualização real; não houve aparelho/navegador nesta rodada.
+
+### Closeout verificável — 2026-12-04
+
+Resolução parcial e verificável dos resíduos acima, sem implementar os recursos
+de #5:
+
+- **#3 raios do card de Publicar:** `_PublishChoice` usa `AppRadius.card`/`md`
+  (`lib/features/publish/publish_page.dart:143,155,167`), com regressão em
+  `test/ux/publish_choice_test.dart`.
+- **#1 aproximação tablet/texto 2×:** `test/ux/profile_responsive_test.dart` e
+  `test/ux/exam_details_responsive_test.dart` a 800×1280/texto 2×.
+- **#2 sincronização local:** `test/ux/sync_sheet_local_test.dart` exercita a
+  folha a partir do store local (contadores + “Sincronizar agora”), sem backend.
+- **#4 ADR-0019:** mantido **proposto**; seções “Validação manual (pendente)” e
+  “Decisão do responsável” adicionados.
+- **Matriz manual:** [[../05 - Qualidade/Matriz Manual de Validação]] (M1–M7,
+  todas `NÃO VERIFICADO`).
+- **#5 fora de escopo:** cronômetro pré-prova, Perfil completo, aba de imagens,
+  comunidades, parser/OCR e site/PWA não foram tocados; permanecem pendentes e
+  dependem de ADR/ground truth/aparelho.
+
+### Lote 1 — Cronômetro pré-prova — 2026-12-04
+
+Primeiro lote do plano #5 (`.kilo/plans/1796350044196-plano-completo-item-5.md`):
+
+- `FocusSetupPage` (`lib/features/quiz/focus_setup_page.dart`) configurada antes
+  do Focus Mode, acionada por “Começar prova” no Detalhe.
+- Editor reutilizável extraído (`lib/features/quiz/focus_timer_editor.dart`).
+- Escolha salva com `FocusTimerSettings.save()`; “Começar sem cronômetro”
+  disponível.
+- Testes: `test/focus_timer_setup_test.dart`; suíte 648 aprovados/4 ignorados;
+  analyze e `qa/run_static.sh` verdes.
+- Próximo: Lote 6 (site/PWA).
+
+### Lote 6 — Site/PWA e release — 2026-12-04
+
+- Site/PWA já conformes (simulador/CTAs, manifest/ícones da marca, 12 testes).
+- Release passa a gerar **APK universal** + ABIs + Web zip; gate de tamanho
+  universal ≤ 90 MiB; `tool/test_supabase_build_config.py` exige os dois builds.
+- `qa/run_static.sh` exit 0. Build real só no runner.
+- Próximo: Lote 2 (Perfil completo) — requer backend/RLS; fatias locais primeiro.
+
+### Lote 2 — Perfil completo (fatia local) — 2026-12-04
+
+- `ProfileStats` + “Resumo neste aparelho” com contagens locais reais em
+  `ProfilePage`; `HomePage` alimenta os números.
+- Teste `profile shows real local counts` em
+  `test/ux/profile_responsive_test.dart`; suíte 649/4; gates verdes.
+- Pendente: temas seguidos, publicados e coleções (backend/RLS).
+- Lotes 4/3/5 **bloqueados** por portões: ADR-0010 (moderação/produto),
+  ADR-0006/0007 (licença) e ground truth autorizado de 80q.
+
+### Banco — leva backend — 2026-12-04
+
+- Lote 2 (temas/follows/coleções) já tinha schema+RLS; sem migration nova.
+- Novas: `202612040001_communities.sql` (comunidades/membros/candidatos, RLS,
+  `private.is_moderator()`) e `202612040002_media_rights.sql`
+  (autoria/licença/URL em `media_assets`).
+- `supabase/tests/social_schema.sql` cobre estrutura, políticas e RLS funcional.
+- `bash scripts/local_db_test.sh` passa. Portões dos lotes 3/4/5 seguem exigindo
+  decisão de produto/licença/ground truth antes do app.
+
+### Lote 4 — Comunidades (app) — 2026-12-04
+
+- `CommunityStore`/`SupabaseCommunityRepository` + `CommunitiesPage`
+  (listar/criar/entrar/sair, status e membros, estados vazio/erro).
+- Entrada “Comunidades” no AppBar da busca; `onSignIn` do `HomePage`.
+- Testes `test/community_repository_test.dart`; suíte 652/4; gates verdes.
+- Próximo: Lote 3 (aba de imagens) e Lote 5 (parser/OCR).

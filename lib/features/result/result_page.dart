@@ -107,30 +107,30 @@ class _PendingResultPageState extends State<PendingResultPage>
     final state = syncing ? AttemptSyncState.sending : attempt?.state;
     final (title, message, icon) = switch (state) {
       AttemptSyncState.sending => (
-        'Enviando entrega',
-        'Aguarde enquanto enviamos suas respostas para correção.',
+        'Enviando suas respostas',
+        'Aguarde enquanto preparamos sua correção.',
         Icons.sync_rounded,
       ),
       AttemptSyncState.requiresAttention => (
-        'Entrega requer atenção',
-        attempt?.lastError ?? 'O servidor recusou esta entrega.',
+        'Não foi possível enviar suas respostas',
+        'Confira sua conexão e tente novamente.',
         Icons.error_outline_rounded,
       ),
       AttemptSyncState.waitingAuthentication => (
-        'Entre para sincronizar',
-        attempt?.lastError ?? 'Sua entrega está salva neste aparelho. Entre para receber a correção.',
+        'Entre para receber sua correção',
+        'Acesse sua conta para enviar as respostas e ver o resultado.',
         Icons.lock_outline_rounded,
       ),
       AttemptSyncState.synced => (
-        'Entrega sincronizada',
+        'Resultado pronto',
         'A correção está disponível.',
         Icons.check_circle_outline_rounded,
       ),
       _ => (
-        'Entrega salva no aparelho — aguardando correção',
+        'Suas respostas estão prontas',
         state == AttemptSyncState.waitingConnection
-            ? 'Aguardando conexão. Tentaremos novamente no horário programado.'
-            : 'A entrega está segura no aparelho e será enviada em seguida.',
+            ? 'Vamos enviá-las assim que a conexão voltar.'
+            : 'Não foi possível enviá-las agora. Tente novamente em instantes.',
         Icons.cloud_off_rounded,
       ),
     };
@@ -168,7 +168,7 @@ class _PendingResultPageState extends State<PendingResultPage>
                       FilledButton.icon(
                         onPressed: _signInAndSync,
                         icon: const Icon(Icons.login_rounded),
-                        label: const Text('Entrar e sincronizar'),
+                        label: const Text('Entrar para ver o resultado'),
                       )
                     else
                       FilledButton.icon(
@@ -384,7 +384,7 @@ class _HistoryWrongPracticeButtonState
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Não foi possível ler o histórico de erros salvo neste aparelho.',
+              'Não foi possível recuperar as questões que você errou.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             TextButton(
@@ -395,7 +395,7 @@ class _HistoryWrongPracticeButtonState
         );
       }
       if (!snapshot.hasData) {
-        return const Text('Lendo histórico de erros salvo neste aparelho...');
+        return const Text('Buscando as questões que você errou...');
       }
 
       final outcome = _service.generate(
@@ -698,7 +698,7 @@ class _ScoreCard extends StatelessWidget {
               Text(
                 correctableCount == 0
                     ? 'Nenhuma questão pode ser corrigida automaticamente'
-                    : '$correct de $correctableCount questões corrigíveis',
+                    : '$correct de $correctableCount questões com gabarito',
                 style: TextStyle(
                   color: scheme.onPrimaryContainer.withValues(alpha: 0.9),
                   fontSize: AppTypography.headline,

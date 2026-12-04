@@ -87,6 +87,44 @@ void main() {
     },
   );
 
+  test('parseStructured produces same results with coordinate boost', () async {
+    final corpus = jsonDecode(
+      await File('test/fixtures/import_corpus.json').readAsString(),
+    ) as Map<String, dynamic>;
+    final benchmark = (corpus['benchmarks'] as List)
+        .cast<Map<String, dynamic>>()
+        .singleWhere((item) => item['id'] == 'synthetic-two-column-80');
+    final document = benchmark['document'] as Map<String, dynamic>;
+    final pdf = await File(document['path'] as String).readAsBytes();
+    final extraction = await const PdfTextExtractor().extract(
+      pdf,
+      sourceName: document['path'] as String,
+    );
+
+    // Parse with both methods
+    final questionsFromText = const QuestionParser().parsePages(
+      extraction.pages.map((page) => page.text).toList(growable: false),
+    );
+    final questionsFromStructured = const QuestionParser().parseStructured(
+      extraction.pages,
+    );
+
+    // Both should find the same number of questions
+    expect(questionsFromStructured, hasLength(questionsFromText.length));
+    expect(
+      questionsFromStructured.map((q) => q.number),
+      questionsFromText.map((q) => q.number),
+    );
+
+    // Structured parsing should have equal or higher confidence due to coordinate boost
+    for (var i = 0; i < questionsFromText.length; i++) {
+      expect(
+        questionsFromStructured[i].confidence,
+        greaterThanOrEqualTo(questionsFromText[i].confidence),
+      );
+    }
+  });
+
   test('rejects PDFs above the configured page limit', () async {
     final pdf = await File(
       'test/fixtures/synthetic_two_column_80_questions.pdf',

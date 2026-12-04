@@ -9,8 +9,10 @@ class EmptyState extends StatelessWidget {
     required this.message,
     this.actionLabel,
     this.onAction,
+    this.actionIcon = Icons.add_rounded,
     this.secondaryActionLabel,
     this.onSecondaryAction,
+    this.secondaryActionIcon = Icons.search_rounded,
     super.key,
   });
 
@@ -19,8 +21,10 @@ class EmptyState extends StatelessWidget {
   final String message;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final IconData actionIcon;
   final String? secondaryActionLabel;
   final VoidCallback? onSecondaryAction;
+  final IconData secondaryActionIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -65,18 +69,18 @@ class EmptyState extends StatelessWidget {
                   spacing: 12,
                   runSpacing: 12,
                   children: [
+                    if (actionLabel != null && onAction != null)
+                      FilledButton.icon(
+                        onPressed: onAction,
+                        icon: Icon(actionIcon),
+                        label: Text(actionLabel!),
+                      ),
                     if (secondaryActionLabel != null &&
                         onSecondaryAction != null)
                       OutlinedButton.icon(
                         onPressed: onSecondaryAction,
-                        icon: const Icon(Icons.search_rounded),
+                        icon: Icon(secondaryActionIcon),
                         label: Text(secondaryActionLabel!),
-                      ),
-                    if (actionLabel != null && onAction != null)
-                      FilledButton.icon(
-                        onPressed: onAction,
-                        icon: const Icon(Icons.add_rounded),
-                        label: Text(actionLabel!),
                       ),
                   ],
                 ),
@@ -93,14 +97,14 @@ class EmptyStateVariants {
   static const noExams = (
     icon: Icons.menu_book_outlined,
     title: 'Nenhuma prova disponível',
-    message:
-        'Ainda não há provas publicadas. Importe um PDF ou explore o catálogo.',
+    message: 'Ainda não há provas publicadas. Importe um PDF ou explore as provas disponíveis.',
   );
 
   static const noSavedExams = (
     icon: Icons.bookmark_outline_rounded,
     title: 'Sua biblioteca está vazia',
-    message: 'Salve provas para estudar offline ou continue de onde parou.',
+    message:
+        'Salve provas para estudar sem internet ou continue de onde parou.',
   );
 
   static const noSearchResults = (

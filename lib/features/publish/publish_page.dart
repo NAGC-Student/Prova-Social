@@ -43,9 +43,9 @@ class PublishPage extends StatelessWidget {
               Text.rich(
                 TextSpan(
                   children: [
-                    const TextSpan(text: 'Criar e '),
+                    const TextSpan(text: 'Adicionar uma '),
                     TextSpan(
-                      text: 'compartilhar',
+                      text: 'prova',
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.primary,
                       ),
@@ -61,6 +61,8 @@ class PublishPage extends StatelessWidget {
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
+              const SizedBox(height: AppSpacing.lg),
+              const _PrivacyNote(),
               const SizedBox(height: AppSpacing.lg),
               LayoutBuilder(
                 builder: (context, constraints) {
@@ -82,8 +84,9 @@ class PublishPage extends StatelessWidget {
                     ),
                     _PublishChoice(
                       icon: Icons.data_object_rounded,
-                      title: 'Importar JSON',
-                      description: 'Use um arquivo já estruturado no formato Prova Social.',
+                      title: 'Importar arquivo do Prova Social',
+                      description:
+                          'Use um arquivo exportado pelo Prova Social.',
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           builder: (_) => const JsonImportPage(),
@@ -111,8 +114,6 @@ class PublishPage extends StatelessWidget {
                   );
                 },
               ),
-              const SizedBox(height: AppSpacing.xl),
-              const _PrivacyNote(),
             ],
           ),
         ),
@@ -140,7 +141,7 @@ class _PublishChoice extends StatelessWidget {
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(AppRadius.card),
       child: Ink(
         decoration: BoxDecoration(
           gradient: const LinearGradient(
@@ -152,7 +153,7 @@ class _PublishChoice extends StatelessWidget {
             ],
           ),
           border: Border.all(color: EmeraldColors.borderHighlight),
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(AppRadius.card),
         ),
         child: Padding(
           padding: const EdgeInsets.all(20),
@@ -164,7 +165,7 @@ class _PublishChoice extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: EmeraldColors.surfaceHighlight,
                   border: Border.all(color: EmeraldColors.border),
-                  borderRadius: BorderRadius.circular(21),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 child: Icon(icon, size: 34, color: EmeraldColors.primaryLight),
               ),
@@ -482,13 +483,13 @@ class _PdfProcessingPageState extends State<PdfProcessingPage> {
       }
     }
 
-    processingStatus.value = 'Lendo o gabarito impresso na prova';
+    processingStatus.value = 'Lendo as respostas corretas da prova';
     const answerKeyParser = AnswerKeyParser();
     final answerKey = answerKeyParser.parsePages(pageTexts);
     final answerKeyApplication = answerKey.isEmpty
         ? null
         : answerKeyParser.apply(answerKey, questions);
-    processingStatus.value = 'Conferindo estrutura e dados da prova';
+    processingStatus.value = 'Organizando as questões e conferindo a prova';
     final layoutProfile = const ExamLayoutProfiler().profile(pageTexts);
     const qualityGate = ImportQualityGate();
     qualityGate.markNumberingIssues(questions);
@@ -662,7 +663,7 @@ class _PdfProcessingPageState extends State<PdfProcessingPage> {
             builder: (context, status, _) => _ProcessMessage(
               icon: Icons.document_scanner_outlined,
               title: status,
-              text: 'O arquivo está sendo processado no aparelho. O tempo depende do tamanho e da qualidade do PDF.',
+              text: 'A leitura pode levar um pouco, dependendo do tamanho e da qualidade do PDF.',
               loading: true,
               loadingLabel: status,
             ),
@@ -673,24 +674,20 @@ class _PdfProcessingPageState extends State<PdfProcessingPage> {
           return _ProcessMessage(
             icon: Icons.image_search_rounded,
             title: result.extraction.ocrAvailable
-                ? 'Não foi possível reconhecer a digitalização'
-                : 'OCR disponível no aplicativo Android',
+                ? 'Não conseguimos ler este PDF'
+                : 'Este PDF parece uma digitalização',
             text: result.extraction.ocrAvailable
-                ? 'O OCR foi executado, mas não encontrou texto suficiente. Tente uma digitalização mais nítida, reta e com maior contraste.'
-                : 'A versão Web encontrou ${result.extraction.pagesWithText} páginas com texto em ${result.extraction.pageCount}. Abra o PDF no aplicativo móvel para executar o OCR local.',
+                ? 'Não encontramos texto suficiente. Tente um PDF mais nítido, com as páginas retas e bom contraste.'
+                : 'No navegador, só conseguimos ler PDFs com texto selecionável. Para este arquivo, use o app Android.',
             action: () => Navigator.pop(context),
             actionLabel: 'Escolher outro arquivo',
           );
         }
         if (result.questions.isEmpty) {
-          final diagnosticText = result.quality.diagnostics.isEmpty
-              ? ''
-              : ' Um padrão estrutural foi identificado localmente; o diagnóstico não envia o texto do arquivo.';
           return _ProcessMessage(
             icon: Icons.rule_folder_outlined,
-            title: 'Texto lido, estrutura não reconhecida',
-            text:
-                'O arquivo possui texto, mas a estrutura das questões não foi reconhecida. Nenhum conteúdo foi publicado.$diagnosticText',
+            title: 'Não encontramos questões neste PDF',
+            text: 'Conseguimos ler o arquivo, mas não encontramos questões e alternativas para revisar. Nada foi publicado. Confira se o PDF contém uma prova e tente novamente.',
             action: () => Navigator.pop(context),
             actionLabel: 'Voltar',
           );
@@ -721,10 +718,10 @@ class _PdfProcessingPageState extends State<PdfProcessingPage> {
         final answeredFromKey =
             keyApplication != null && keyApplication.foundAnything;
         final answerKeyNote = answeredFromKey
-            ? 'Gabarito reconhecido no arquivo: ${keyApplication.applied} de '
-                  '${keyApplication.keyable} questões já corrigidas'
-                  '${keyApplication.withoutKey.isEmpty ? '' : ', ${keyApplication.withoutKey.length} sem resposta no gabarito'}.'
-            : 'Nenhum gabarito reconhecido neste arquivo: marque a alternativa correta na revisão.';
+            ? 'Encontramos as respostas corretas de ${keyApplication.applied} '
+                  'das ${keyApplication.keyable} questões'
+                  '${keyApplication.withoutKey.isEmpty ? '' : '. Em ${keyApplication.withoutKey.length}, confira a resposta correta durante a revisão.'}'
+            : 'Não encontramos as respostas corretas neste arquivo. Confira cada questão durante a revisão.';
         return ListView(
           padding: const EdgeInsets.all(20),
           children: [
@@ -743,10 +740,10 @@ class _PdfProcessingPageState extends State<PdfProcessingPage> {
                     const SizedBox(height: AppSpacing.sm),
                     Text(
                       '${extraction.pageCount} páginas · ${result.questions.length} questões identificadas · '
-                      '${result.questions.where((q) => q.feasibility == QuestionFeasibility.feasible).length} fazíveis · '
-                      '${result.questions.where((q) => q.feasibility == QuestionFeasibility.fixable).length} corrigíveis · '
-                      '${result.questions.where((q) => q.feasibility == QuestionFeasibility.notFeasible).length} não fazíveis · '
-                      '${quality.questionsNeedingReview} para revisar. Você pode iniciar uma tentativa privada sem revisar tudo.',
+                      '${result.questions.where((q) => q.feasibility == QuestionFeasibility.feasible).length} prontas para usar · '
+                      '${result.questions.where((q) => q.feasibility == QuestionFeasibility.fixable).length} precisam de ajustes · '
+                      '${result.questions.where((q) => q.feasibility == QuestionFeasibility.notFeasible).length} ficarão de fora · '
+                      '${quality.questionsNeedingReview} para conferir. Você pode começar a prova antes de revisar tudo.',
                     ),
                     if (quality.reasons.isNotEmpty) ...[
                       const SizedBox(height: AppSpacing.sm),
@@ -1222,7 +1219,7 @@ class _ImportReviewPageState extends State<ImportReviewPage>
   );
   void _changed({bool debounce = false}) {
     revision++;
-    setState(() => status = 'Salvando no aparelho…');
+    setState(() => status = 'Guardando seu rascunho…');
     _saveDebounce?.cancel();
     if (debounce) {
       _saveDebounce = Timer(const Duration(milliseconds: 150), () {
@@ -1249,7 +1246,7 @@ class _ImportReviewPageState extends State<ImportReviewPage>
     try {
       await store.save(_snapshot());
       if (mounted && savedRevision == revision) {
-        setState(() => status = 'Salvo no aparelho');
+        setState(() => status = 'Rascunho guardado');
       }
       return true;
     } catch (error, stackTrace) {
@@ -1294,7 +1291,7 @@ class _ImportReviewPageState extends State<ImportReviewPage>
           title: const Text('Não foi possível salvar'),
           content: Text(
             hasSavedVersion
-                ? 'A última versão salva continua no aparelho. Você pode exportar as alterações atuais ou sair mantendo essa versão.'
+                ? 'A última versão continua guardada. Você pode exportar as mudanças atuais ou continuar com essa versão.'
                 : 'Ainda não há uma versão salva desta prova. Exporte uma cópia antes de sair se quiser preservar as alterações atuais.',
           ),
           actions: [
@@ -1365,7 +1362,7 @@ class _ImportReviewPageState extends State<ImportReviewPage>
         fileName: fileName,
         bytes: utf8.encode('$contents\n'),
         mimeType: 'application/json',
-        dialogTitle: 'Salvar prova em JSON',
+        dialogTitle: 'Exportar prova',
         type: FileType.custom,
         allowedExtensions: const ['json'],
       );
@@ -1375,7 +1372,7 @@ class _ImportReviewPageState extends State<ImportReviewPage>
             content: Text(
               saved == null
                   ? 'Salvamento cancelado.'
-                  : 'Arquivo JSON salvo. Você pode importá-lo quando quiser.',
+                  : 'Arquivo exportado. Você pode importá-lo quando quiser.',
             ),
           ),
         );
@@ -1387,7 +1384,7 @@ class _ImportReviewPageState extends State<ImportReviewPage>
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'Não foi possível salvar o arquivo. Tente novamente ou copie o JSON pelo menu de opções.',
+              'Não foi possível salvar o arquivo. Tente novamente ou copie o conteúdo pelo menu de opções.',
             ),
           ),
         );
@@ -1480,7 +1477,7 @@ class _ImportReviewPageState extends State<ImportReviewPage>
         builder: (context) => AlertDialog(
           title: const Text('Começar com questões completas?'),
           content: Text(
-            '$omitted questão(ões) ainda não têm estrutura utilizável e ficarão fora desta tentativa. As demais podem ser resolvidas mesmo sem revisão final ou gabarito.',
+            '$omitted questão(ões) ainda precisam de ajustes e ficarão fora desta prova. Você pode responder às demais mesmo sem conferir tudo ou informar as respostas corretas.',
           ),
           actions: [
             TextButton(
@@ -1508,7 +1505,7 @@ class _ImportReviewPageState extends State<ImportReviewPage>
           builder: (context) => AlertDialog(
             title: const Text('Rascunho não salvo'),
             content: const Text(
-              'Não foi possível guardar as alterações desta prova. Você ainda pode começar agora; as respostas da tentativa serão salvas separadamente neste aparelho.',
+              'Não foi possível guardar as alterações desta prova. Você ainda pode começar e responder às questões.',
             ),
             actions: [
               TextButton(
@@ -1678,9 +1675,7 @@ class _ImportReviewPageState extends State<ImportReviewPage>
       await _save(pending: false);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Prova publicada. A cópia local foi preservada.'),
-        ),
+        const SnackBar(content: Text('Prova publicada com sucesso.')),
       );
     } catch (error, stackTrace) {
       debugPrint('[PUBLICATION] ERRO: ${error.runtimeType}');
@@ -1697,12 +1692,12 @@ class _ImportReviewPageState extends State<ImportReviewPage>
         final message = error is PublishedMediaAttachmentException
             ? 'A prova foi publicada, mas algumas imagens não foram associadas. Ela está disponível sem essas figuras; não publique novamente.'
             : error is PublishedExamPackageException
-            ? 'A prova foi publicada, mas o pacote compacto para uso offline falhou. Ela continua disponível no catálogo; não publique novamente.'
+            ? 'A prova foi publicada e está no catálogo. O download para estudar sem internet ainda não está disponível. Não envie novamente.'
             : error is PostgrestException &&
                   error.code == 'PGRST202' &&
                   sourceUrl.text.trim().isNotEmpty
-            ? 'O servidor ainda não foi atualizado para salvar o link da fonte. Sua prova continua salva no aparelho; tente novamente após a atualização.'
-            : 'Não foi possível publicar. Sua prova continua salva no aparelho.';
+            ? 'A publicação ainda está sendo atualizada. Sua prova ficou guardada; tente novamente mais tarde.'
+            : 'Não foi possível publicar agora. Você pode tentar novamente mais tarde.';
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(message)));
       }
@@ -1753,7 +1748,7 @@ class _ImportReviewPageState extends State<ImportReviewPage>
             const Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                'Rascunho privado, salvo automaticamente neste aparelho. Publicar é opcional.',
+                'Seu rascunho está guardado. Você escolhe se quer publicar.',
               ),
             ),
             const SizedBox(height: 8),
@@ -1889,7 +1884,7 @@ class _ImportReviewPageState extends State<ImportReviewPage>
           LinearProgressIndicator(value: total == 0 ? 0 : reviewed / total),
           const SizedBox(height: 8),
           Text(
-            '$needingReview para conferir · $feasibleCount fazíveis · $fixableCount corrigíveis · $notFeasibleCount não fazíveis. A revisão pendente não impede começar uma tentativa privada.',
+            '$needingReview para conferir · $feasibleCount prontas para usar · $fixableCount precisam de ajustes · $notFeasibleCount ficarão fora até serem corrigidas. Você ainda pode começar a prova.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 8),
@@ -2371,7 +2366,7 @@ class _ImportReviewPageState extends State<ImportReviewPage>
                 if (await _save(pending: false) && mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Prova privada salva na biblioteca local.'),
+                      content: Text('Prova privada salva na biblioteca.'),
                     ),
                   );
                 }
@@ -2416,7 +2411,7 @@ class _ImportReviewPageState extends State<ImportReviewPage>
         title: const Text('Revisar prova'),
         actions: [
           IconButton(
-            tooltip: 'Exportar JSON',
+            tooltip: 'Exportar arquivo',
             onPressed: _export,
             icon: const Icon(Icons.copy),
           ),
@@ -2531,7 +2526,7 @@ class _PrivacyNote extends StatelessWidget {
           const SizedBox(width: 14),
           Expanded(
             child: Text(
-              'Rascunhos ficam privados. Uma prova só aparece para a comunidade depois da revisão e publicação.',
+              'Seus rascunhos ficam privados. Você escolhe o que compartilhar depois da revisão.',
               style: Theme.of(context).textTheme.bodyMedium,
             ),
           ),

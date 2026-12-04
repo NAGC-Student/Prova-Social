@@ -103,7 +103,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dois'));
     await tester.pump();
-    expect(find.text('Salvando no aparelho'), findsOneWidget);
+    expect(find.text('Salvando seu progresso'), findsOneWidget);
     await tester.tap(find.byTooltip('Sair da prova'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sair'));
@@ -167,7 +167,7 @@ void main() {
     expect(find.byType(QuizPage), findsOneWidget);
     expect(
       find.text(
-        'Não foi possível salvar no aparelho. Tente novamente antes de sair.',
+        'Não foi possível guardar suas respostas. Tente novamente antes de sair.',
       ),
       findsOneWidget,
     );

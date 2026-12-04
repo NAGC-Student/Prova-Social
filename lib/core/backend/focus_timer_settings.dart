@@ -15,11 +15,13 @@ class FocusTimerSettings {
     this.limit = FocusTimeLimit.none,
     this.totalMinutes = 60,
     this.questionSeconds = 90,
+    this.timerVisible = false,
   });
 
   final FocusTimeLimit limit;
   final int totalMinutes;
   final int questionSeconds;
+  final bool timerVisible;
 
   static const _key = 'focus_timer_settings_v1';
   static const minTotalMinutes = 5;
@@ -40,10 +42,12 @@ class FocusTimerSettings {
     FocusTimeLimit? limit,
     int? totalMinutes,
     int? questionSeconds,
+    bool? timerVisible,
   }) => FocusTimerSettings(
     limit: limit ?? this.limit,
     totalMinutes: totalMinutes ?? this.totalMinutes,
     questionSeconds: questionSeconds ?? this.questionSeconds,
+    timerVisible: timerVisible ?? this.timerVisible,
   );
 
   Future<void> save() async {
@@ -54,6 +58,7 @@ class FocusTimerSettings {
         'limit': limit.name,
         'totalMinutes': totalMinutes,
         'questionSeconds': questionSeconds,
+        'timerVisible': timerVisible,
       }),
     );
     if (!stored) throw StateError('A preferência recusou a gravação.');
@@ -80,6 +85,7 @@ class FocusTimerSettings {
           minQuestionSeconds,
           maxQuestionSeconds,
         ),
+        timerVisible: decoded['timerVisible'] as bool? ?? false,
       );
     } on Object {
       // Uma preferência ilegível não pode impedir a abertura da prova.

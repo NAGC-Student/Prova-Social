@@ -20,6 +20,7 @@ enum ExamSourceType {
 class Question {
   const Question({
     this.id = '',
+    this.stableId,
     required this.topic,
     required this.statement,
     required this.options,
@@ -36,6 +37,7 @@ class Question {
   });
 
   final String id;
+  final String? stableId;
   final String topic;
   final String statement;
   final List<String> options;
@@ -59,6 +61,7 @@ class Question {
 
   Question copyWith({
     String? id,
+    String? stableId,
     String? topic,
     String? statement,
     List<String>? options,
@@ -74,6 +77,7 @@ class Question {
     String? contentHash,
   }) => Question(
     id: id ?? this.id,
+    stableId: stableId ?? this.stableId,
     topic: topic ?? this.topic,
     statement: statement ?? this.statement,
     options: options ?? this.options,

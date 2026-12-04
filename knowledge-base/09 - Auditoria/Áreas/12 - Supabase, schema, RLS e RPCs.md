@@ -127,6 +127,30 @@ Auth remota e ainda está desativada.
 
 # Supabase, schema, RLS e RPCs
 
+## Revalidação local 2026-12-04 — busca e comunidades
+
+O lote local adiciona `202612040004_search.sql`: vetor gerado em português e
+índice GIN em metadados de provas, índice de texto em questões e RPC
+`search_exams` com filtros nomeados, limite máximo e offset limitado. A RPC é
+`SECURITY INVOKER`, e seu filtro exige `published` + `is_public`; a coluna
+derivada usada pela busca recebe grant de leitura para que a execução respeite
+as permissões de coluna existentes.
+
+`202612040001_communities.sql` foi alinhada aos campos e operações chamados por
+`SupabaseCommunityRepository`: atividade/arquivamento, intenção agrupada e RPCs
+para registrar sinais, promover, dispensar, fundir e atualizar atividade. A
+leitura de candidatos exige moderador. A inserção de papel `owner` exige que o
+usuário seja dono da comunidade; membros não podem entrar em comunidades
+arquivadas. As RPCs conferem identidade e papel no servidor. O teste de schema
+confere vetor/index/RPC e rejeita promoção de membro a proprietário.
+
+**Verificação:** `bash scripts/local_db_test.sh` aplicou todas as migrations e
+passou nos testes PostgreSQL locais, incluindo RLS, concorrência e os novos
+contratos de busca/comunidades. `flutter analyze` passou. As migrations novas
+continuam somente no checkout; nenhuma alteração foi aplicada ao Supabase
+remoto. A busca não foi exercitada contra dados de produção e ainda precisa de
+avaliação de relevância/tempo com catálogo real.
+
 ## Resumo
 
 O núcleo do backend é sólido: chaves de gabarito separadas em schema privado,

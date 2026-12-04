@@ -7,7 +7,7 @@ nivel: {correcao: 0, testes: 0, acoplamento: 0, clareza: 0, seguranca: 0, robust
 fonte_codigo: []
 sha: 05a8fc1aab92d43f58ad7da8b24e710f9874d281
 confianca: alta
-atualizado: 2026-11-07
+atualizado: 2026-12-03
 ---
 
 # ADRs
@@ -65,6 +65,7 @@ O template está em [[ADR|ADR]]. A síntese que originou a lista está em
 | ADR-0011 | Tamanho de APK, modelos sob demanda e componentes nativos | 13, 17 | Média | aceito |
 | ADR-0012 | Acessibilidade, tema claro/escuro e meta de contraste | 14, 16 | Média | aceito |
 | ADR-0018 | Entrega de pacotes estruturados pelo Turso | 7, 10, 12 | Média | aceito; rollout externo pendente |
+| ADR-0019 | Onboarding sem questão fictícia interativa | produto, UI/UX, acessibilidade | Média | aceito |
 
 ## Pendências e etapas futuras
 
@@ -100,6 +101,7 @@ Criados em 2026-11-05; aceitos em 2026-11-07:
 - [[ADR-0011 - Tamanho de APK, modelos e componentes nativos|ADR-0011 — Tamanho de APK, modelos e componentes nativos]]
 - [[ADR-0012 - Acessibilidade, tema e contraste|ADR-0012 — Acessibilidade, tema e contraste]]
 - [[ADR-0018 - Entrega de pacotes estruturados pelo Turso|ADR-0018 — Entrega de pacotes estruturados pelo Turso]]
+- [[ADR-0019 - Onboarding híbrido com mini-demo interativo|ADR-0019 — Onboarding sem questão fictícia interativa]] (aceito)
 
 A tabela acima mantém o texto original da proposta. Dois títulos de arquivo
 foram ajustados ao que a medição mostrou, e a correção está no `## Contexto`

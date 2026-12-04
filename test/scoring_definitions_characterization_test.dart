@@ -162,7 +162,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('67%'), findsOneWidget);
-    expect(find.text('2 de 3 questões corrigíveis'), findsOneWidget);
+    expect(find.text('2 de 3 questões com gabarito'), findsOneWidget);
     expect(find.text('2'), findsWidgets);
     expect(find.text('Revisar'), findsOneWidget);
     // Revisar é perguntas - corretas (result_page.dart:280): 5 - 2 = 3, e conta

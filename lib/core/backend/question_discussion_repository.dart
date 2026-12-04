@@ -23,6 +23,18 @@ class TopicFollow {
   final bool isFollowing;
 }
 
+class FollowStatus {
+  const FollowStatus({
+    required this.targetType,
+    required this.targetId,
+    required this.isFollowing,
+  });
+
+  final String targetType;
+  final String targetId;
+  final bool isFollowing;
+}
+
 class QuestionDiscussionRepository {
   QuestionDiscussionRepository({
     SupabaseClient? client,
@@ -124,6 +136,111 @@ class QuestionDiscussionRepository {
           .delete()
           .eq('user_id', userId)
           .eq('topic_id', topicId)
+          .timeout(const Duration(seconds: 15));
+    }
+  }
+
+  /// Checks if the current user is following a question.
+  Future<FollowStatus?> questionFollow(String questionId) async {
+    final userId = _currentUserId();
+    if (userId == null) {
+      return FollowStatus(
+        targetType: 'question',
+        targetId: questionId,
+        isFollowing: false,
+      );
+    }
+    final follow = await _client
+        .from('follows')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('target_type', 'question')
+        .eq('target_id', questionId)
+        .maybeSingle()
+        .timeout(const Duration(seconds: 15));
+    return FollowStatus(
+      targetType: 'question',
+      targetId: questionId,
+      isFollowing: follow != null,
+    );
+  }
+
+  /// Sets the follow status for a question.
+  Future<void> setQuestionFollow(
+    String questionId, {
+    required bool follow,
+  }) async {
+    final userId = _currentUserId();
+    if (userId == null) {
+      throw const AuthException('Entre na sua conta para seguir questões.');
+    }
+    if (follow) {
+      await _client
+          .from('follows')
+          .insert({
+            'user_id': userId,
+            'target_type': 'question',
+            'target_id': questionId,
+          })
+          .timeout(const Duration(seconds: 15));
+    } else {
+      await _client
+          .from('follows')
+          .delete()
+          .eq('user_id', userId)
+          .eq('target_type', 'question')
+          .eq('target_id', questionId)
+          .timeout(const Duration(seconds: 15));
+    }
+  }
+
+  /// Checks if the current user is following an exam.
+  Future<FollowStatus?> examFollow(String examId) async {
+    final userId = _currentUserId();
+    if (userId == null) {
+      return FollowStatus(
+        targetType: 'exam',
+        targetId: examId,
+        isFollowing: false,
+      );
+    }
+    final follow = await _client
+        .from('follows')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('target_type', 'exam')
+        .eq('target_id', examId)
+        .maybeSingle()
+        .timeout(const Duration(seconds: 15));
+    return FollowStatus(
+      targetType: 'exam',
+      targetId: examId,
+      isFollowing: follow != null,
+    );
+  }
+
+  /// Sets the follow status for an exam.
+  Future<void> setExamFollow(String examId, {required bool follow}) async {
+    final userId = _currentUserId();
+    if (userId == null) {
+      throw const AuthException('Entre na sua conta para seguir provas.');
+    }
+    if (follow) {
+      await _client
+          .from('follows')
+          .insert({
+            'user_id': userId,
+            'target_type': 'exam',
+            'target_id': examId,
+          })
+          .timeout(const Duration(seconds: 15));
+    } else {
+      await _client
+          .from('follows')
+          .delete()
+          .eq('user_id', userId)
+          .eq('target_type', 'exam')
+          .eq('target_id', examId)
           .timeout(const Duration(seconds: 15));
     }
   }

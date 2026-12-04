@@ -40,7 +40,9 @@ class _AuthPageState extends State<AuthPage> {
     _auth = widget.authRepository ?? AuthRepository();
     _authSubscription = _auth.changes.listen(
       (state) {
-        if (widget.closeAfterAuth && state.session != null && mounted) {
+        if (state.session != null &&
+            mounted &&
+            (widget.closeAfterAuth || Navigator.of(context).canPop())) {
           _closeWithSuccess();
         }
       },
@@ -245,7 +247,7 @@ class _AuthPageState extends State<AuthPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: widget.closeAfterAuth
+    appBar: widget.closeAfterAuth || Navigator.of(context).canPop()
         ? AppBar(
             leading: IconButton(
               onPressed: _dismiss,
@@ -274,25 +276,14 @@ class _AuthPageState extends State<AuthPage> {
                   ),
                   const SizedBox(height: 36),
                   Text(
-                    _createAccount ? 'Crie sua conta' : 'Acesse sua conta',
+                    _createAccount ? 'Crie sua conta' : 'Entrar na sua conta',
                     style: Theme.of(context).textTheme.headlineMedium,
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    _createAccount
-                        ? 'Publique materiais, salve provas e sincronize seu progresso.'
-                        : 'Entre somente quando quiser publicar, salvar ou sincronizar.',
+                    'Entre para publicar, salvar e acessar suas provas em outros dispositivos. '
+                    'Você pode continuar explorando sem conta.',
                     style: Theme.of(context).textTheme.bodyLarge,
-                  ),
-                  const SizedBox(height: 22),
-                  const _AccountBenefit(
-                    Icons.cloud_done_outlined,
-                    'Progresso protegido e disponível em outros aparelhos',
-                  ),
-                  const SizedBox(height: 10),
-                  const _AccountBenefit(
-                    Icons.upload_file_outlined,
-                    'Publicação e biblioteca pessoal',
                   ),
                   const SizedBox(height: 32),
                   OutlinedButton.icon(
@@ -307,9 +298,15 @@ class _AuthPageState extends State<AuthPage> {
                   Row(
                     children: const [
                       Expanded(child: Divider()),
-                      Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 12),
-                        child: Text('ou use seu e-mail'),
+                      Flexible(
+                        flex: 3,
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 12),
+                          child: Text(
+                            'ou use seu e-mail',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
                       ),
                       Expanded(child: Divider()),
                     ],
@@ -434,6 +431,26 @@ class _AuthPageState extends State<AuthPage> {
                       child: const Text('Agora não'),
                     ),
                   ],
+                  const SizedBox(height: 28),
+                  Text(
+                    'O que você ganha com uma conta',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 12),
+                  const _AccountBenefit(
+                    Icons.cloud_done_outlined,
+                    'Continue seus estudos em outros dispositivos.',
+                  ),
+                  const SizedBox(height: 10),
+                  const _AccountBenefit(
+                    Icons.forum_outlined,
+                    'Publique provas e participe das discussões.',
+                  ),
+                  const SizedBox(height: 10),
+                  const _AccountBenefit(
+                    Icons.bookmark_added_outlined,
+                    'Salve provas na sua conta.',
+                  ),
                 ],
               ),
             ),

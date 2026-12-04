@@ -41,6 +41,7 @@ void main() {
               textScaler: TextScaler.linear(2.0),
             ),
             child: LibraryPage(
+              signedIn: true,
               exams: const [],
               localExams: const [],
               localError: null,
@@ -76,7 +77,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Privadas neste aparelho'), findsOneWidget);
+    expect(find.text('Provas privadas'), findsOneWidget);
     final continueLabel = find.text('Continuar prova em andamento');
     await tester.ensureVisible(continueLabel);
     expect(continueLabel, findsOneWidget);

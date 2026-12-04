@@ -73,7 +73,7 @@ void main() {
     expect(find.text('Questão 2 · Errada'), findsOneWidget);
     expect(find.text('Enunciado 0'), findsNothing);
 
-    final noKeyFilter = find.text('Sem gabarito');
+    final noKeyFilter = find.text('Sem resposta correta');
     await tester.dragUntilVisible(
       noKeyFilter,
       find.byType(SingleChildScrollView),
@@ -186,7 +186,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Questão 1 · Discursiva · sem correção automática'),
+      find.text('Questão 1 · Discursiva · revisar manualmente'),
       findsOneWidget,
     );
     expect(find.text('Resposta esperada: Resposta modelo.'), findsOneWidget);
@@ -195,7 +195,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.text('Sua resposta: Resposta textual não registrada nesta versão'),
+      find.text('Sua resposta: Resposta discursiva não registrada.'),
       findsOneWidget,
     );
   });

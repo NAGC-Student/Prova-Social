@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/backend/exam_repository.dart';
 import '../../core/navigation/share_link_service.dart';
 import '../../core/widgets/question_media_gallery.dart';
 import '../../core/widgets/source_badge.dart';
+import '../../core/backend/question_discussion_repository.dart';
 import '../../domain/models/exam.dart';
 import '../auth/auth_page.dart';
 import '../quiz/quiz_page.dart';
@@ -45,14 +47,16 @@ class _ShareLinkPageState extends State<ShareLinkPage> {
             body: 'Ela pode ter sido removida ou deixado de ser pública.',
           );
         }
-        final selected = widget.destination.questionId == null
+        final selected = widget.destination.questionStableId == null
             ? null
             : value.questions
                   .where(
-                    (question) => question.id == widget.destination.questionId,
+                    (question) =>
+                        question.stableId ==
+                        widget.destination.questionStableId,
                   )
                   .firstOrNull;
-        if (widget.destination.questionId != null && selected == null) {
+        if (widget.destination.questionStableId != null && selected == null) {
           return const _Message(
             title: 'Questão não encontrada',
             body: 'Esta questão não está mais disponível nesta prova.',
@@ -130,6 +134,17 @@ class _PublicContent extends StatelessWidget {
                 );
               },
             ),
+            const SizedBox(height: 16),
+            _FollowQuestionButton(
+              questionId: question!.id,
+              onSignIn: () async {
+                await Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AuthPage(closeAfterAuth: true),
+                  ),
+                );
+              },
+            ),
           ] else ...[
             const SizedBox(height: 20),
             Text(exam.description),
@@ -162,6 +177,121 @@ class _PublicContent extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _FollowQuestionButton extends StatefulWidget {
+  const _FollowQuestionButton({
+    required this.questionId,
+    required this.onSignIn,
+    // ignore: unused_element_parameter
+    this.repository,
+  });
+
+  final String questionId;
+  final Future<void> Function() onSignIn;
+  // ignore: unused_element_parameter
+  final QuestionDiscussionRepository? repository;
+
+  @override
+  State<_FollowQuestionButton> createState() => _FollowQuestionButtonState();
+}
+
+class _FollowQuestionButtonState extends State<_FollowQuestionButton> {
+  late final QuestionDiscussionRepository? _repository;
+  bool _loading = true;
+  bool _busy = false;
+  bool _following = false;
+  bool _repositoryError = false;
+
+  @override
+  void initState() {
+    super.initState();
+    try {
+      _repository = widget.repository ?? QuestionDiscussionRepository();
+      _load();
+    } catch (_) {
+      _repositoryError = true;
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _load() async {
+    if (_repository == null) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      return;
+    }
+    try {
+      final status = await _repository.questionFollow(widget.questionId);
+      if (!mounted) return;
+      setState(() {
+        _following = status?.isFollowing ?? false;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _toggle() async {
+    if (_busy || _repository == null) return;
+    if (Supabase.instance.client.auth.currentUser == null) {
+      await widget.onSignIn();
+      if (!mounted || Supabase.instance.client.auth.currentUser == null) {
+        return;
+      }
+    }
+    setState(() {
+      _busy = true;
+    });
+    try {
+      await _repository.setQuestionFollow(
+        widget.questionId,
+        follow: !_following,
+      );
+      if (!mounted) return;
+      setState(() => _following = !_following);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Não foi possível atualizar.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_repositoryError) {
+      return const SizedBox.shrink();
+    }
+    if (_loading) {
+      return OutlinedButton.icon(
+        onPressed: null,
+        icon: const SizedBox(
+          width: 18,
+          height: 18,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+        label: const Text('Carregando...'),
+      );
+    }
+    if (_repository == null) {
+      return const SizedBox.shrink();
+    }
+    return OutlinedButton.icon(
+      onPressed: _busy ? null : _toggle,
+      icon: Icon(
+        _following
+            ? Icons.notifications_active_rounded
+            : Icons.notifications_none_rounded,
+      ),
+      label: Text(_following ? 'Seguindo questão' : 'Seguir questão'),
+    );
+  }
 }
 
 class _Message extends StatelessWidget {

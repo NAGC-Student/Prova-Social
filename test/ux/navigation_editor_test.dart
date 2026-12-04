@@ -366,7 +366,7 @@ void main() {
 
   for (final width in [320.0, 1280.0]) {
     testWidgets(
-      'all destinations work and publish returns after login at $width',
+      'all destinations work and visitors can open publishing at $width',
       (tester) async {
         tester.view.physicalSize = Size(width, 800);
         tester.view.devicePixelRatio = 1;
@@ -394,19 +394,6 @@ void main() {
             : find.text('Publicar').last;
         await tester.tap(publishDestination);
         await tester.pumpAndSettle();
-        expect(find.text('Entrar para publicar'), findsOneWidget);
-        await tester.tap(
-          find.descendant(
-            of: find.byType(AlertDialog),
-            matching: find.text('Entrar'),
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(find.byType(AuthPage), findsOneWidget);
-
-        await tester.runAsync(login);
-        await tester.pumpAndSettle();
-        expect(find.byType(AuthPage), findsNothing);
         expect(find.byType(PublishPage), findsOneWidget);
         expect(tester.takeException(), isNull);
 
@@ -469,7 +456,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.runAsync(login);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Perfil'));
+    await tester.tap(find.text('Perfil'));
     await tester.pumpAndSettle();
     expect(find.text('Pessoa Teste'), findsOneWidget);
 
@@ -480,7 +467,7 @@ void main() {
 
     expect(Supabase.instance.client.auth.currentUser, isNull);
     // After logout, ProfilePage should show "Visitante"
-    await tester.tap(find.byTooltip('Perfil'));
+    await tester.tap(find.text('Perfil'));
     await tester.pumpAndSettle();
     expect(find.text('Visitante'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -498,7 +485,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Perfil'));
+    await tester.tap(find.text('Perfil'));
     await tester.pumpAndSettle();
     expect(find.text('Visitante'), findsOneWidget);
     expect(find.byType(AuthPage), findsNothing);
@@ -518,14 +505,21 @@ void main() {
     await tester.pumpAndSettle();
     await tester.runAsync(login);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Perfil'));
+    await tester.tap(find.text('Perfil'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Sincronização'));
+    await tester.tap(find.text('Provas baixadas'));
     await tester.pumpAndSettle();
     expect(find.byType(LibraryPage), findsOneWidget);
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      3,
+    );
+    expect(find.text('Disponíveis sem internet'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Perfil'));
+    await tester.tap(find.text('Perfil'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Sobre o Prova Social'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sobre o Prova Social'));
     await tester.pumpAndSettle();
@@ -568,7 +562,7 @@ void main() {
     expect(find.text('Prova 2024'), findsOneWidget);
     expect(find.text('Prova 2023'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Filtrar provas carregadas'));
+    await tester.tap(find.byTooltip('Filtrar provas'));
     await tester.pumpAndSettle();
     final yearDropdown = find.byType(DropdownButtonFormField<String>).first;
     await tester.tap(yearDropdown);
@@ -581,11 +575,11 @@ void main() {
     expect(find.text('Prova 2024'), findsOneWidget);
     expect(find.text('Prova 2023'), findsNothing);
     expect(
-      find.text('Filtros aplicados às 2 provas já carregadas.'),
+      find.text('Mostrando 2 provas com os filtros aplicados.'),
       findsOneWidget,
     );
 
-    await tester.tap(find.byTooltip('Filtrar provas carregadas'));
+    await tester.tap(find.byTooltip('Filtrar provas'));
     await tester.pumpAndSettle();
     final categoryDropdown = find.byType(DropdownButtonFormField<String>).at(1);
     await tester.tap(categoryDropdown);
@@ -622,7 +616,7 @@ void main() {
       expect(tester.takeException(), isNull);
       final isMobile = width < 900;
       if (isMobile) {
-        await tester.tap(find.byTooltip('Perfil'));
+        await tester.tap(find.text('Perfil'));
       } else {
         await tester.tap(find.text('Perfil').last);
       }
@@ -639,7 +633,7 @@ void main() {
       await tester.pumpAndSettle();
       // Login via header/sidebar
       if (isMobile) {
-        await tester.tap(find.byTooltip('Perfil'));
+        await tester.tap(find.text('Perfil'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Entrar'));
       } else {
@@ -656,7 +650,7 @@ void main() {
       expect(find.byType(AuthPage), findsNothing);
       // Go to profile to verify user is logged in
       if (isMobile) {
-        await tester.tap(find.byTooltip('Perfil'));
+        await tester.tap(find.text('Perfil'));
       } else {
         await tester.tap(find.text('Perfil').last);
       }
@@ -664,7 +658,7 @@ void main() {
       expect(find.text('Pessoa Teste'), findsWidgets);
       // Open profile again
       if (isMobile) {
-        await tester.tap(find.byTooltip('Perfil'));
+        await tester.tap(find.text('Perfil'));
       } else {
         await tester.tap(find.text('Perfil').last);
       }

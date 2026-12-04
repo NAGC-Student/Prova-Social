@@ -70,7 +70,7 @@ class _JsonImportPageState extends State<JsonImportPage> {
     } catch (_) {
       if (mounted) {
         setState(
-          () => error = 'Não foi possível importar. Use um JSON exportado pelo editor Prova Social (até 4 MB).',
+          () => error = 'Não foi possível importar. Escolha um arquivo exportado pelo Prova Social, de até 4 MB.',
         );
       }
     } finally {
@@ -80,7 +80,7 @@ class _JsonImportPageState extends State<JsonImportPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Importar JSON')),
+    appBar: AppBar(title: const Text('Importar arquivo do Prova Social')),
     body: ListView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
       children: [
@@ -93,12 +93,12 @@ class _JsonImportPageState extends State<JsonImportPage> {
                 const ImportSteps(current: 0),
                 const SizedBox(height: AppSpacing.xl),
                 Text(
-                  'Escolha o arquivo JSON',
+                  'Escolha uma prova exportada pelo Prova Social',
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
-                  'Use um arquivo exportado pelo editor Prova Social. O limite é 4 MB.',
+                  'Selecione uma prova exportada pelo Prova Social. O arquivo deve ter até 4 MB.',
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
@@ -106,7 +106,7 @@ class _JsonImportPageState extends State<JsonImportPage> {
                 const SizedBox(height: AppSpacing.lg),
                 Semantics(
                   button: true,
-                  label: 'Selecionar arquivo JSON',
+                  label: 'Selecionar arquivo',
                   child: InkWell(
                     onTap: picking ? null : pickJson,
                     borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -142,7 +142,7 @@ class _JsonImportPageState extends State<JsonImportPage> {
                                     color: EmeraldColors.primaryLight,
                                   ),
                                   SizedBox(height: 8),
-                                  Text('Toque para selecionar o JSON'),
+                                  Text('Toque para selecionar o arquivo'),
                                 ],
                               ),
                       ),

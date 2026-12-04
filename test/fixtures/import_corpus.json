@@ -16,7 +16,7 @@
       },
       "parserSnapshot": {
         "path": "lib/core/import/question_parser.dart",
-        "sha256": "06ba40255b4665fa116f8c922c2c3ed24c4b9ff5a2d6b25ac0902923d3af8d38",
+        "sha256": "64126ed186df3f2d1423b3854336a9efff3ff7a957f8ce6d2ee9f67153321985",
         "expectedPages": 8,
         "expectedQuestions": 80,
         "expectedUnreadablePages": 0,
@@ -38,7 +38,7 @@
       },
       "parserSnapshot": {
         "path": "lib/core/import/question_parser.dart",
-        "sha256": "06ba40255b4665fa116f8c922c2c3ed24c4b9ff5a2d6b25ac0902923d3af8d38",
+        "sha256": "64126ed186df3f2d1423b3854336a9efff3ff7a957f8ce6d2ee9f67153321985",
         "expectedPages": 32,
         "expectedQuestions": 80,
         "expectedUnreadablePages": 0,

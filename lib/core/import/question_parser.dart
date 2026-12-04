@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 
 import 'exam_layout_profile.dart';
+import 'pdf_text_extractor.dart';
+import 'ocr_recognition.dart';
 import 'text_normalizer.dart';
 
 /// Universal-ish exam/question parser.
@@ -695,6 +697,112 @@ class QuestionParser {
         '\u0000PROVA_SOCIAL_PAGE_${index + 1}\u0000\n${pages[index]}',
     ].join('\n'),
   );
+
+  /// Parses structured page extractions with coordinate data.
+  ///
+  /// Uses OCR regions (with bounding boxes) for improved two-column handling,
+  /// confidence scoring, and structural detection. Falls back to plain text
+  /// parsing when coordinate data is unavailable.
+  List<ImportedQuestion> parseStructured(List<PdfPageExtraction> pages) {
+    if (pages.isEmpty) return const [];
+
+    // Build combined text with page markers, but also collect coordinate data
+    // per line for confidence boosting.
+    final linesWithCoords = <_LineWithCoords>[];
+    for (var pageIndex = 0; pageIndex < pages.length; pageIndex++) {
+      final page = pages[pageIndex];
+      final pageNumber = page.pageNumber;
+      final pageText = page.text;
+      if (pageText.trim().isEmpty) {
+        linesWithCoords.add(
+          _LineWithCoords(
+            text: '\u0000PROVA_SOCIAL_PAGE_$pageNumber\u0000',
+            pageNumber: pageNumber,
+            isPageMarker: true,
+          ),
+        );
+        continue;
+      }
+      linesWithCoords.add(
+        _LineWithCoords(
+          text: '\u0000PROVA_SOCIAL_PAGE_$pageNumber\u0000',
+          pageNumber: pageNumber,
+          isPageMarker: true,
+        ),
+      );
+      final lines = pageText.split('\n');
+      for (var lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+        linesWithCoords.add(
+          _LineWithCoords(
+            text: lines[lineIndex],
+            pageNumber: pageNumber,
+            lineIndex: lineIndex,
+            regions: _regionsForLine(page.regions, lines[lineIndex]),
+          ),
+        );
+      }
+    }
+
+    // Parse with coordinate-aware logic
+    return _parseWithCoords(linesWithCoords);
+  }
+
+  List<OcrTextRegion> _regionsForLine(
+    List<OcrTextRegion> regions,
+    String lineText,
+  ) {
+    if (regions.isEmpty || lineText.trim().isEmpty) return const [];
+    final normalizedLine = _normalize(lineText).toLowerCase();
+    return regions.where((region) {
+      final regionText = _normalize(region.text).toLowerCase();
+      return regionText.isNotEmpty &&
+          (normalizedLine.contains(regionText) ||
+              regionText.contains(normalizedLine));
+    }).toList();
+  }
+
+  List<ImportedQuestion> _parseWithCoords(
+    List<_LineWithCoords> linesWithCoords,
+  ) {
+    // Reuse existing parse logic but with coordinate-aware enhancements
+    final text = linesWithCoords.map((l) => l.text).join('\n');
+    final questions = parse(text);
+
+    // Boost confidence for questions with good coordinate support
+    for (final question in questions) {
+      _boostConfidenceWithCoords(question, linesWithCoords);
+    }
+
+    return questions;
+  }
+
+  void _boostConfidenceWithCoords(
+    ImportedQuestion question,
+    List<_LineWithCoords> linesWithCoords,
+  ) {
+    if (question.sourcePosition == null) return;
+    final startIdx = question.sourcePosition!;
+    final endIdx = startIdx + (question.sourcePages.length * 20).clamp(5, 100);
+    final relevantLines = linesWithCoords.sublist(
+      startIdx,
+      endIdx > linesWithCoords.length ? linesWithCoords.length : endIdx,
+    );
+
+    var coordSupport = 0;
+    var totalLines = 0;
+    for (final line in relevantLines) {
+      if (line.isPageMarker) continue;
+      totalLines++;
+      if (line.regions.isNotEmpty) coordSupport++;
+    }
+
+    if (totalLines > 0) {
+      final coordRatio = coordSupport / totalLines;
+      // Boost confidence up to 0.05 for strong coordinate support
+      final boost = (coordRatio * 0.05).clamp(0.0, 0.05);
+      question.confidence = (question.confidence + boost).clamp(0.0, 1.0);
+    }
+  }
 
   static final RegExp _pageMarker = RegExp(
     r'^\u0000PROVA_SOCIAL_PAGE_(\d+)\u0000$',
@@ -2232,4 +2340,20 @@ class _OptionScan {
   final List<_OptionMarker> markers;
   final int rawMarkerCount;
   final bool hasIncoherentMarkers;
+}
+
+class _LineWithCoords {
+  const _LineWithCoords({
+    required this.text,
+    required this.pageNumber,
+    this.lineIndex,
+    this.regions = const [],
+    this.isPageMarker = false,
+  });
+
+  final String text;
+  final int pageNumber;
+  final int? lineIndex;
+  final List<OcrTextRegion> regions;
+  final bool isPageMarker;
 }

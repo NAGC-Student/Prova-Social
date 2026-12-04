@@ -32,7 +32,7 @@ class ExamRepository {
       'board,institution,instance,'
       'duration_minutes,attempts_count,created_at,current_version_id,'
       'profiles!exams_author_id_fkey(display_name),'
-      'questions(id,exam_id,position,topic,statement,options,question_type,created_at),'
+      'questions(id,exam_id,position,topic,statement,options,question_type,created_at,stable_id),'
       'exam_media(asset_id,question_position,role,alt_text,'
       'media_assets(id,object_key,mime_type,sha256))';
 
@@ -235,6 +235,7 @@ class ExamRepository {
           );
       return Question(
         id: question['id'] as String,
+        stableId: question['stable_id'] as String?,
         topic: (question['topic'] as String?) ?? 'Geral',
         statement: question['statement'] as String,
         options: rawOptions

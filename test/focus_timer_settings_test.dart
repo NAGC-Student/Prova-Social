@@ -79,6 +79,8 @@ Future<AttemptDraftStore> _openQuizPage(WidgetTester tester) async {
     if (tester.any(find.text('Questão 1 de 2'))) break;
   }
   expect(find.text('Questão 1 de 2'), findsOneWidget);
+  // Aguardar carregamento assíncrono das configurações do cronômetro.
+  await tester.pumpAndSettle();
   await _settleClock(tester);
   return drafts;
 }
@@ -139,8 +141,7 @@ void main() {
 
   test('values outside the supported range are clamped on load', () async {
     SharedPreferences.setMockInitialValues({
-      'focus_timer_settings_v1':
-          '{"limit":"total","totalMinutes":9999,"questionSeconds":1}',
+      'focus_timer_settings_v1': '{"limit":"total","totalMinutes":9999,"questionSeconds":1,"timerVisible":true}',
     });
     final settings = await FocusTimerSettings.load();
     expect(settings.totalMinutes, FocusTimerSettings.maxTotalMinutes);
@@ -149,7 +150,9 @@ void main() {
   });
 
   testWidgets('without a limit the clock still counts up', (tester) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      'focus_timer_settings_v1': '{"limit":"none","totalMinutes":60,"questionSeconds":90,"timerVisible":true}',
+    });
     final drafts = await _openQuizPage(tester);
     expect(_clockSeconds(tester), 0, reason: 'sem limite o relógio só conta');
     await _advance(tester, 3);
@@ -162,8 +165,7 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({
-      'focus_timer_settings_v1':
-          '{"limit":"perQuestion","totalMinutes":60,"questionSeconds":30}',
+      'focus_timer_settings_v1': '{"limit":"perQuestion","totalMinutes":60,"questionSeconds":30,"timerVisible":true}',
     });
     final drafts = await _openQuizPage(tester);
     expect(_clockSeconds(tester), 30);
@@ -171,7 +173,10 @@ void main() {
     await _advance(tester, 4);
     expect(_clockSeconds(tester), 26);
 
-    await tester.tap(find.text('2'));
+    // Abrir o navegador de questões (bottom sheet) e ir para a questão 2.
+    await tester.tap(find.byTooltip('Navegador de questões'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('2').last);
     await tester.pump();
     expect(
       _clockSeconds(tester),
@@ -185,8 +190,7 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({
-      'focus_timer_settings_v1':
-          '{"limit":"perQuestion","totalMinutes":60,"questionSeconds":15}',
+      'focus_timer_settings_v1': '{"limit":"perQuestion","totalMinutes":60,"questionSeconds":15,"timerVisible":true}',
     });
     final drafts = await _openQuizPage(tester);
     await _advance(tester, 16);
@@ -206,12 +210,14 @@ void main() {
   testWidgets('choosing a total limit persists and counts the whole proof', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      'focus_timer_settings_v1': '{"limit":"none","totalMinutes":60,"questionSeconds":90,"timerVisible":true}',
+    });
     final drafts = await _openQuizPage(tester);
 
-    await tester.tap(find.byTooltip('Configurar tempo do Modo Foco'));
+    await tester.tap(find.byTooltip('Configurar tempo da prova'));
     await tester.pumpAndSettle();
-    expect(find.text('Tempo do Modo Foco'), findsOneWidget);
+    expect(find.text('Tempo da prova'), findsOneWidget);
 
     await tester.tap(find.text('Prova'));
     await tester.pump();
@@ -240,11 +246,13 @@ void main() {
     // no celular; overflow de RenderFlex estoura este teste sozinho.
     await tester.binding.setSurfaceSize(const Size(360, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      'focus_timer_settings_v1': '{"limit":"none","totalMinutes":60,"questionSeconds":90,"timerVisible":true}',
+    });
     final drafts = await _openQuizPage(tester);
 
-    expect(find.byTooltip('Configurar tempo do Modo Foco'), findsOneWidget);
-    await tester.tap(find.byTooltip('Configurar tempo do Modo Foco'));
+    expect(find.byTooltip('Configurar tempo da prova'), findsOneWidget);
+    await tester.tap(find.byTooltip('Configurar tempo da prova'));
     await tester.pumpAndSettle();
     expect(find.text('Salvar tempo'), findsOneWidget);
     expect(tester.takeException(), isNull);

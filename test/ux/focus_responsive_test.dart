@@ -36,7 +36,9 @@ void main() {
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      'focus_timer_settings_v1': '{"limit":"none","totalMinutes":60,"questionSeconds":90,"timerVisible":true}',
+    });
     tester.view.physicalSize = const Size(320, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -115,17 +117,27 @@ void main() {
     await tester.tap(moreOptions);
     await tester.pumpAndSettle();
     expect(find.text('Copiar link desta questão'), findsOneWidget);
-    await tester.tap(find.text('Configurar tempo do Modo Foco'));
+    await tester.tap(find.text('Configurar tempo da prova'));
     await tester.pumpAndSettle();
-    expect(find.text('Tempo do Modo Foco'), findsOneWidget);
+    expect(find.text('Salvar tempo'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    // O botão "Cancelar" pode estar fora da tela em celulares pequenos com
+    // escala de texto ampliada; rolar até ele antes de tocar.
+    await tester.dragUntilVisible(
+      find.text('Cancelar'),
+      find.byType(SingleChildScrollView).last,
+      const Offset(0, -200),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Cancelar'));
     await tester.pumpAndSettle();
 
     final longOptionFinder = find.text(longOption);
+    // Usar o primeiro SingleChildScrollView (o da questão), não o da folha inferior.
+    final questionScrollView = find.byType(SingleChildScrollView).first;
     await tester.dragUntilVisible(
       longOptionFinder,
-      find.byType(SingleChildScrollView),
+      questionScrollView,
       const Offset(0, -100),
     );
     await tester.pumpAndSettle();

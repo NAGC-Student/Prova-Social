@@ -10,6 +10,7 @@ import 'package:prova_social/core/update/github_release_service.dart';
 import 'package:prova_social/core/update/update_gate.dart';
 import 'package:prova_social/core/widgets/brand.dart';
 import 'package:prova_social/core/widgets/emerald_backdrop.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _CountingReleaseService extends GithubReleaseService {
   int calls = 0;
@@ -42,8 +43,9 @@ void main() {
     }
   });
 
-  testWidgets('update checks run on Android', (tester) async {
+  testWidgets('update checks run on Android after onboarding', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    SharedPreferences.setMockInitialValues({'onboarding_complete': true});
     try {
       final service = _CountingReleaseService();
       await tester.pumpWidget(
@@ -55,6 +57,8 @@ void main() {
         ),
       );
       await tester.pump();
+      expect(service.calls, 0);
+      await tester.pump(const Duration(milliseconds: 1600));
       await tester.pump();
       expect(service.calls, 1);
       await tester.pumpWidget(const SizedBox());

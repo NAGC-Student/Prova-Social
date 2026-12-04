@@ -74,7 +74,7 @@ class StudySurface extends StatelessWidget {
               ? EmeraldColors.borderHighlight.withValues(alpha: .8)
               : EmeraldColors.border,
         ),
-        borderRadius: BorderRadius.circular(compact ? 18 : 24),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: .16),

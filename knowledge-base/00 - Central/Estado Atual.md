@@ -7,10 +7,211 @@ nivel: {correcao: 0, testes: 0, acoplamento: 0, clareza: 0, seguranca: 0, robust
 fonte_codigo: [pubspec.yaml, lib/, test/, .github/workflows/flutter-ci.yml]
 sha: 1a2b3c4d5e6f7890abcdef1234567890abcdef12
 confianca: alta
-atualizado: 2026-12-02
+atualizado: 2026-12-04
 ---
 
 # Estado Atual — baseline e fotografia recente
+
+## Revisão integrada do app e banco — 2026-12-04
+
+- **Marca:** o símbolo é somente o livro aberto. `BrandMark`/`BrandIcon` usam
+  o SVG sem fundo ou moldura; os ícones Android e web foram regenerados com o
+  livro sobre o fundo escuro da marca, sem contorno quadrado adicional.
+- **Busca:** `search_exams` e o índice GIN cobrem título, metadados e texto das
+  questões. Banca, ano, categoria, procedência, assunto, instituição, etapa e
+  autor são filtros do servidor; resultados seguem por páginas de 20. A
+  procedência não compara mais o nome de quem enviou a prova.
+- **Banco/comunidades:** o repositório e o schema compartilham os campos e RPCs
+  usados pelo app. O banco impede autoatribuição de proprietário, protege a
+  leitura dos candidatos e bloqueia entrada em comunidades arquivadas. A
+  promoção automática via Edge Function/cron ainda não existe; P3.4 permanece
+  parcial e não é apresentada como recurso pronto.
+- **Linguagem:** removidas mensagens sobre cópia local e armazenamento no
+  aparelho. Resultados agora distinguem “Sem gabarito” e revisão discursiva
+  manual sem dizer que o app guardou uma resposta inexistente.
+- **Verificações locais:** harness PostgreSQL passou nos contratos de
+  busca/RLS; `flutter analyze` e `dart format --set-exit-if-changed` passaram.
+  `flutter test`: 656 aprovados e 4 ignorados por dependerem de arquivos de
+  prova opcionais. Nenhuma migration foi aplicada ao Supabase remoto.
+
+## Closeout verificável — 2026-12-04
+
+Branch `feat/adrs-2026-11`, HEAD `2fe2719`, com alterações não commitadas. Nenhum
+commit, push, tag ou release foi executado.
+
+- **Raios do card de Publicar (#3):** `_PublishChoice` deixou de usar literais
+  `24`/`21` e passou a usar `AppRadius.card`/`AppRadius.md`
+  (`lib/features/publish/publish_page.dart:143,155,167`). Regressão coberta por
+  `test/ux/publish_choice_test.dart`.
+- **Aproximação de tablet/texto 2× (#1):** novos testes a 800×1280 com
+  `textScaler 2.0` para Perfil (`test/ux/profile_responsive_test.dart`) e Detalhe
+  (`test/ux/exam_details_responsive_test.dart`), sem overflow.
+- **Sincronização a partir do store local (#2):**
+  `test/ux/sync_sheet_local_test.dart` abre a folha ligada a um store local em
+  memória e verifica contadores e reconciliação em “Sincronizar agora”. É
+  validação local, **não** contra backend real.
+- **Matriz manual (#1/#4):** criada
+  [[../05 - Qualidade/Matriz Manual de Validação|Matriz Manual de Validação]] com
+  os cenários M1–M7 (tablet, TalkBack/VoiceOver, texto 2×, offline real,
+  atualização real, redução de movimento), todos `NÃO VERIFICADO`.
+- **ADR-0019 (#4):** mantido **proposto**; acrescentadas seções “Validação manual
+  (pendente)” e “Decisão do responsável” (caixas não marcadas).
+- **Fora de escopo (#5):** cronômetro pré-prova, Perfil completo, aba de imagens
+  (ADR-0006/0007), comunidades (ADR-0010), reescrita parser/OCR com ground truth
+  real e revisão site/PWA permanecem não implementados nesta rodada.
+
+Verificação desta rodada: ver [[../05 - Qualidade/Validação Atual|Validação Atual]].
+
+## Lote 1 — Cronômetro pré-prova — 2026-12-04
+
+- **Configuração antes de iniciar (AGENTS §8):** `FocusSetupPage`
+  (`lib/features/quiz/focus_setup_page.dart`) é empilhada pelo botão “Começar
+  prova” do Detalhe (`lib/features/home/exam_details.dart`) e permite escolher
+  tempo total / por questão / livre e “Começar sem cronômetro” antes do Focus
+  Mode.
+- **Reuso:** editor extraído para `lib/features/quiz/focus_timer_editor.dart`
+  (`FocusTimerFields` + `FocusTimerEditor`); `quiz_page.dart` usa o mesmo widget
+  na folha de ajuste.
+- **Persistência:** a escolha é salva com `FocusTimerSettings.save()` e lida
+  pelo `QuizPage` ao iniciar.
+- **Testes:** `test/focus_timer_setup_test.dart` (2 casos: sem cronômetro e
+  limite total persistido). Suíte completa 648 aprovados/4 ignorados; analyze e
+  `qa/run_static.sh` verdes.
+
+## Lote 6 — Site/PWA e release — 2026-12-04
+
+- **Site/PWA:** já conformes — `site/` com simulador/CTAs e 12 testes Node;
+  `web/manifest.json` + `web/icons/` com a marca; `web/index.html` com
+  manifest, favicon e apple-touch-icon.
+- **Release (AGENTS §17/§19):** `.github/workflows/flutter-ci.yml` agora gera
+  **APK universal** (`app-release.apk`) além dos APKs por ABI e do Web zip; gate
+  de tamanho com limite universal (≤ 90 MiB) e `tool/test_supabase_build_config.py`
+  atualizado para exigir os dois builds com a mesma configuração.
+- **Verificação:** `qa/run_static.sh` exit 0 (12 testes do site, 7 de config
+  Supabase, 11 SEO, 15 matriz, tokens). Build Android/Web real só no runner.
+
+## Lote 2 — Perfil completo (fatia local) — 2026-12-04
+
+- **Resumo real no aparelho:** `ProfilePage` ganhou `ProfileStats`
+  (`started/completed/saved/offline`) exibido em “Resumo neste aparelho”;
+  `HomePage` alimenta com contagens locais reais (`startedExams`,
+  `completedAttempts`, `saved`, `localExams`).
+- **Teste:** `test/ux/profile_responsive_test.dart` (novo caso “profile shows
+  real local counts”), sem overflow a 800×1280/texto 2×.
+- **Pendente (backend/RLS):** temas seguidos, provas publicadas e coleções
+  personalizadas (playlists) dependem de schema/RLS e banco local; não
+  implementados nesta fatia.
+- **Verificação:** suíte 649 aprovados/4 ignorados; analyze e
+  `qa/run_static.sh` verdes.
+
+## Banco — leva backend (temas/follows/coleções/comunidades/mídia) — 2026-12-04
+
+- **Já existia:** `topics`, `exam_topics`, `topic_follows`, `collections`,
+  `collection_exams`, `profile_follows` com RLS
+  (`202611070001_social_graph.sql`) e moderação
+  (`202611070003_moderation.sql`). Nenhuma migration nova para o Lote 2.
+- **Novas migrations:**
+  - `202612040001_communities.sql` — `communities` (estados
+    suggested/active/dormant/archived/reopened), `community_members`,
+    `community_candidates`; RLS + grants por coluna; usa `private.is_moderator()`.
+  - `202612040002_media_rights.sql` — `media_assets.author_name/license/source_url`
+    (autoria/licença/URL por imagem, ADR-0006/0007), com CHECKs e grant de insert.
+- **Testes:** `supabase/tests/social_schema.sql` estendido (estrutura, políticas,
+  colunas de mídia e RLS funcional de comunidades: dono cria, membro entra,
+  não-membro não altera, visitante lê mas não escreve).
+- **Verificação:** `bash scripts/local_db_test.sh` → “Todos os testes PostgreSQL
+  locais passaram.” Build/deploy remoto ainda dependem do ambiente Supabase.
+
+## Lote 4 — Comunidades (app) — 2026-12-04
+
+- **Repositório:** `lib/core/backend/community_repository.dart`
+  (`CommunityStore` abstrato + `SupabaseCommunityRepository`) com
+  `list/create/join/leave/setStatus`, slug gerado e checagem de sessão.
+- **UI:** `lib/features/community/communities_page.dart` — lista com status
+  (Sugerida/Ativa/Inativa/Arquivada/Reaberta) e contagem de membros, criar,
+  entrar/sair, estados vazio/erro honestos.
+- **Entrada:** ação “Comunidades” no AppBar da busca
+  (`lib/features/search/search_page.dart`), com `onSignIn` vindo do `HomePage`.
+- **Testes:** `test/community_repository_test.dart` (3 casos: vazio visitante,
+  lista/entrar, criar).
+- **Verificação:** suíte 652 aprovados/4 ignorados; analyze e
+  `qa/run_static.sh` verdes. RLS já validada no harness local.
+
+## UX primeiro contato — lotes A–D — 2026-12-03
+
+Branch `feat/adrs-2026-11`, HEAD `2fe2719`, com alterações não commitadas dos
+lotes A (onboarding), B (confiança/visitante), C (primeiro contato) e D
+(verificação/documentação). Nenhum commit, push, tag ou release foi executado.
+
+- **Onboarding ilustrativo:** quatro slides na ordem descobrir/importar → resolver →
+  revisar → refazer erros
+  (`lib/features/onboarding/onboarding_page.dart:24-55`). O único elemento
+  de resolução é uma ilustração estática do Modo Foco, sem questão ou respostas
+  fictícias. As demais ilustrações também são estáticas, com
+  `IgnorePointer`/`ExcludeSemantics` e selo “Exemplo”
+  (`lib/features/onboarding/onboarding_illustrations.dart`).
+  Não há `TextField`, rádio, checkbox ou slider falsos no onboarding.
+- **Persistência de salvar:** `_ensureSignedIn`/`_toggleSave` só alteram a UI
+  depois de garantir sessão, persistem via repositório, reconciliam o estado e
+  revertem com snackbar honesta em falha
+  (`lib/features/home/home_page.dart:267-345`). O botão do detalhe acompanha o
+  resultado real (`lib/features/home/exam_details.dart:219-261`).
+- **Login contextual com retomada:** fechar o login cancelado não deixa estado
+  otimista; ao autenticar, a ação de salvar é retomada pela lógica de
+  `_ensureSignedIn`/`_toggleSave`
+  (`lib/features/home/home_page.dart:267-345`); `:376-379` apenas abre o login
+  (`test/ux/save_exam_test.dart:201`). O login empilhado mostra “Fechar” e se
+  fecha ao receber sessão
+  (`lib/features/auth/auth_page.dart:38-47` fecha ao receber sessão, `:250-255`
+  botão “Fechar”).
+- **Home como página:** `HomeFeed` usa `PageScroll(maxWidth: 1200)` sem
+  `StudySurface` externo (`lib/features/home/home_feed.dart:57-58`); o card
+  externo foi removido. “Continuar de onde parou” é um card próprio
+  (`home_feed.dart:64-89`). Estados vazios de visitante oferecem “Explorar
+  provas” antes de “Entrar para importar” (`home_feed.dart:174-183`).
+- **Perfil com destinos reais:** “Provas salvas” e “Arquivos offline” usam a
+  Biblioteca com rolagem para a seção; “Sincronização” abre a folha de status
+  real e fica oculta para visitante
+  (`lib/features/home/profile_page.dart:84-98`,
+  `lib/features/home/library_page.dart:12-72`,
+  `lib/features/home/sync_status_sheet.dart:21-60`). “Ajuda / sobre” abre diálogo
+  com versão de `PackageInfo` (`lib/features/home/about_dialog.dart:7-21`).
+- **Atualização não bloqueante:** `UpdateGate` só verifica no Android, após
+  `onboarding_complete == true`, com atraso de 1,5 s e `MaterialBanner`
+  “Agora não”/“Baixar” (`lib/core/update/update_gate.dart:41-101`).
+- **Carregamento com marca:** `AuthGate` monta `BrandLoading` antes de resolver a
+  sessão (`lib/features/auth/auth_gate.dart:108-109`), com spinner estático em
+  redução de movimento (`lib/core/widgets/brand_loading.dart:21`).
+
+Verificação anterior desta rodada: `flutter test` com **639 aprovados e 4
+ignorados** (suíte completa); testes focados de onboarding 13/13; `dart format`
+185 arquivos/0 alterações; `flutter analyze` sem issues; `bash qa/run_static.sh`
+exit 0. Na revisão de 2026-12-04, os testes não foram executados; `flutter
+analyze` e build web passaram após as mudanças de navegação. Os limites de verificação manual estão registrados no relatório local do Lote D (diretório
+`.superpowers/`, ignorado pelo Git) e no `AGENTS.md` §21: leitor de tela, ordem de
+foco, aparelho físico e backend remoto não foram validados.
+
+**Pendências reais desta rodada (não resolvidas):** pré-configuração de
+cronômetro antes de iniciar a prova; Perfil completo (temas seguidos, atividade,
+publicados, coleções e estatísticas); aba de imagens de provas
+(ADR-0006/ADR-0007); comunidades dinâmicas/moderação/busca social; reescrita do
+parser/OCR e validação com prova real de 80 questões; revisão do site/PWA além
+dos testes existentes. A decisão inicial de onboarding híbrido foi substituída
+em 2026-12-04 pela orientação de remover a questão fictícia interativa; ver
+[[../06 - Decisões/ADR/ADR-0019 - Onboarding híbrido com mini-demo interativo|ADR-0019]].
+
+## Revisão de UI/UX — 2026-12-04
+
+- Visitantes podem abrir Importar/Criar e trabalhar em rascunhos locais; a conta
+  é solicitada ao publicar para todos ou sincronizar entre dispositivos.
+- A Biblioteca passou a usar textos curtos sobre rascunhos privados e a oferecer
+  “Importar ou criar prova” sem exigir login.
+- A questão fictícia interativa do onboarding foi removida. O slide do Modo Foco
+  mostra apenas uma ilustração neutra, sem enunciado nem alternativas.
+- `flutter analyze` passou, o build Web foi concluído e a navegação até o editor
+  manual foi conferida no navegador. Os testes não foram executados.
+- O catálogo e a busca remota falharam nesta inspeção; por isso, resolução,
+  resultado e revisão com uma prova real continuam sem validação visual.
 
 ## Validação Android e atualização — 2026-12-01/02
 

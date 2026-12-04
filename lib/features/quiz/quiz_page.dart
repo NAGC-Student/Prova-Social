@@ -14,6 +14,7 @@ import '../../core/navigation/share_link_service.dart';
 import '../../core/widgets/question_media_gallery.dart';
 import '../../domain/models/exam.dart';
 import '../result/result_page.dart';
+import 'focus_timer_editor.dart';
 
 class QuizPage extends StatefulWidget {
   const QuizPage({
@@ -54,6 +55,7 @@ class _QuizPageState extends State<QuizPage> with WidgetsBindingObserver {
   bool leaving = false;
   bool canPop = false;
   bool finishing = false;
+  _SyncStatus syncStatus = _SyncStatus.saved;
 
   String get currentQuestionId => exam.questions[current].id;
 
@@ -174,18 +176,21 @@ class _QuizPageState extends State<QuizPage> with WidgetsBindingObserver {
     });
   }
 
-  Future<void> _persistDraft() => draftStore.save(
-    exam.id,
-    AttemptDraft(
-      answers: Map.of(answers),
-      review: Set.of(review),
-      current: current,
-      elapsedSeconds: elapsed.value,
-      clientAttemptId: clientAttemptId,
-      examContentHash:
-          examContentHash ?? ContentVersion.ofQuestions(exam.questions),
-    ),
-  );
+  Future<void> _persistDraft() async {
+    await draftStore.save(
+      exam.id,
+      AttemptDraft(
+        answers: Map.of(answers),
+        review: Set.of(review),
+        current: current,
+        elapsedSeconds: elapsed.value,
+        clientAttemptId: clientAttemptId,
+        examContentHash:
+            examContentHash ?? ContentVersion.ofQuestions(exam.questions),
+      ),
+    );
+    if (mounted) setState(() => syncStatus = _SyncStatus.saved);
+  }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -275,7 +280,13 @@ class _QuizPageState extends State<QuizPage> with WidgetsBindingObserver {
             elapsed: elapsed,
             questionElapsed: questionElapsed,
             settings: timerSettings,
+            onVisibilityChanged: (visible) {
+              timerSettings = timerSettings.copyWith(timerVisible: visible);
+              unawaited(timerSettings.save());
+            },
           ),
+          const SizedBox(width: AppSpacing.sm),
+          _SyncStatusIndicator(status: syncStatus),
           if (MediaQuery.sizeOf(context).width < 400)
             PopupMenuButton<_QuizOverflowAction>(
               tooltip: 'Mais opções da prova',
@@ -295,7 +306,7 @@ class _QuizPageState extends State<QuizPage> with WidgetsBindingObserver {
                   ),
                 const PopupMenuItem(
                   value: _QuizOverflowAction.configureTimer,
-                  child: Text('Configurar tempo do Modo Foco'),
+                  child: Text('Configurar tempo da prova'),
                 ),
               ],
               icon: const Icon(Icons.more_vert_rounded),
@@ -306,7 +317,7 @@ class _QuizPageState extends State<QuizPage> with WidgetsBindingObserver {
             )
           else
             IconButton(
-              tooltip: 'Configurar tempo do Modo Foco',
+              tooltip: 'Configurar tempo da prova',
               onPressed: _openTimerSettings,
               icon: Icon(
                 timerSettings.limitSeconds == null
@@ -368,11 +379,11 @@ class _QuizPageState extends State<QuizPage> with WidgetsBindingObserver {
                 builder: (context, status, _) {
                   final (label, icon) = switch (status) {
                     DraftSaveStatus.saving => (
-                      'Salvando no aparelho',
+                      'Salvando seu progresso',
                       Icons.sync_rounded,
                     ),
                     DraftSaveStatus.saved => (
-                      'Salvo no aparelho',
+                      'Progresso guardado',
                       Icons.check_circle_outline_rounded,
                     ),
                     DraftSaveStatus.failed => (
@@ -448,7 +459,7 @@ class _QuizPageState extends State<QuizPage> with WidgetsBindingObserver {
                                       ),
                                       if (!desktop) ...[
                                         const SizedBox(height: AppSpacing.md),
-                                        _MobileQuestionStrip(
+                                        _MobileQuestionNavigator(
                                           total: exam.questions.length,
                                           current: current,
                                           answers: answers,
@@ -517,7 +528,10 @@ class _QuizPageState extends State<QuizPage> with WidgetsBindingObserver {
     final question = exam.questions[current];
     await Clipboard.setData(
       ClipboardData(
-        text: ShareLinkService.question(exam.id, question.id).toString(),
+        text: ShareLinkService.question(
+          exam.id,
+          question.stableId ?? question.id,
+        ).toString(),
       ),
     );
     if (!mounted) return;
@@ -637,9 +651,7 @@ class _QuizPageState extends State<QuizPage> with WidgetsBindingObserver {
         builder: (context) => AlertDialog(
           icon: const Icon(Icons.pause_circle_outline_rounded),
           title: const Text('Pausar esta prova?'),
-          content: const Text(
-            'Seu progresso será salvo no aparelho antes de sair.',
-          ),
+          content: const Text('Você pode voltar para esta prova depois.'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
@@ -671,7 +683,7 @@ class _QuizPageState extends State<QuizPage> with WidgetsBindingObserver {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'Não foi possível salvar no aparelho. Tente novamente antes de sair.',
+              'Não foi possível guardar suas respostas. Tente novamente antes de sair.',
             ),
           ),
         );
@@ -705,7 +717,9 @@ class _QuizPageState extends State<QuizPage> with WidgetsBindingObserver {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (context) => _FocusTimerEditor(settings: timerSettings),
+      builder: (context) => SingleChildScrollView(
+        child: FocusTimerEditor(settings: timerSettings),
+      ),
     );
     if (!mounted || updated == null) return;
     setState(() => timerSettings = updated);
@@ -755,11 +769,13 @@ class _QuizPageState extends State<QuizPage> with WidgetsBindingObserver {
       } catch (_) {
         // A entrega já está segura; o rascunho antigo pode ser removido depois.
       }
+      if (mounted) setState(() => syncStatus = _SyncStatus.syncing);
       final outcome = await syncService.sync(
         clientAttemptId,
         ignoreSchedule: true,
       );
       if (!mounted) return;
+      if (mounted) setState(() => syncStatus = _SyncStatus.synced);
       if (outcome.result != null) {
         await Navigator.of(context).pushReplacement(
           MaterialPageRoute<void>(
@@ -800,7 +816,7 @@ class _QuizPageState extends State<QuizPage> with WidgetsBindingObserver {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text(
-            'Não foi possível salvar a entrega no aparelho. Suas respostas continuam nesta prova.',
+            'Não foi possível enviar suas respostas. Você ainda pode continuar esta prova.',
           ),
         ),
       );
@@ -810,23 +826,72 @@ class _QuizPageState extends State<QuizPage> with WidgetsBindingObserver {
   }
 }
 
+enum _SyncStatus { saved, syncing, synced }
+
+class _SyncStatusIndicator extends StatelessWidget {
+  const _SyncStatusIndicator({required this.status});
+  final _SyncStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final (icon, color, tooltip) = switch (status) {
+      _SyncStatus.saved => (
+        Icons.save_outlined,
+        scheme.onSurfaceVariant,
+        'Progresso guardado',
+      ),
+      _SyncStatus.syncing => (
+        Icons.sync_rounded,
+        scheme.primary,
+        'Enviando suas respostas…',
+      ),
+      _SyncStatus.synced => (
+        Icons.cloud_done_outlined,
+        scheme.primary,
+        'Respostas enviadas',
+      ),
+    };
+    return Tooltip(
+      message: tooltip,
+      child: Icon(icon, size: 18, color: color),
+    );
+  }
+}
+
 class _ExamTimer extends StatefulWidget {
   const _ExamTimer({
     required this.elapsed,
     required this.questionElapsed,
     required this.settings,
+    required this.onVisibilityChanged,
   });
   final ValueListenable<int> elapsed;
   final ValueListenable<int> questionElapsed;
   final FocusTimerSettings settings;
+  final ValueChanged<bool> onVisibilityChanged;
 
   @override
   State<_ExamTimer> createState() => _ExamTimerState();
 }
 
 class _ExamTimerState extends State<_ExamTimer> {
-  bool hidden = false;
+  late bool hidden;
   bool expiredAnnounced = false;
+
+  @override
+  void initState() {
+    super.initState();
+    hidden = !widget.settings.timerVisible;
+  }
+
+  @override
+  void didUpdateWidget(covariant _ExamTimer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.settings.timerVisible != widget.settings.timerVisible) {
+      hidden = !widget.settings.timerVisible;
+    }
+  }
 
   /// Segundos restantes do limite ativo; null quando o relógio só conta.
   int? get _remaining {
@@ -847,6 +912,7 @@ class _ExamTimerState extends State<_ExamTimer> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final isCompact = MediaQuery.sizeOf(context).width < 400;
     return ValueListenableBuilder<int>(
       valueListenable: _counted,
       builder: (context, _, _) {
@@ -878,16 +944,22 @@ class _ExamTimerState extends State<_ExamTimer> {
                     ? 'Tempo esgotado'
                     : 'Tempo restante: ${_time(shown)}'),
           child: TextButton.icon(
-            onPressed: () => setState(() => hidden = !hidden),
+            onPressed: () {
+              setState(() => hidden = !hidden);
+              widget.onVisibilityChanged(!hidden);
+            },
             style: TextButton.styleFrom(
               foregroundColor: expired ? scheme.error : null,
               minimumSize: const Size(48, 48),
+              tapTargetSize: MaterialTapTargetSize.padded,
             ),
             icon: Icon(
               hidden ? Icons.visibility_off_outlined : Icons.timer_outlined,
               size: 18,
             ),
-            label: Text(hidden ? 'Revelar' : _time(shown)),
+            label: hidden || isCompact
+                ? const SizedBox.shrink()
+                : Text(_time(shown)),
           ),
         );
       },
@@ -899,178 +971,6 @@ class _ExamTimerState extends State<_ExamTimer> {
     return '${(seconds ~/ 60).toString().padLeft(2, '0')}:'
         '${(seconds % 60).toString().padLeft(2, '0')}';
   }
-}
-
-class _FocusTimerEditor extends StatefulWidget {
-  const _FocusTimerEditor({required this.settings});
-  final FocusTimerSettings settings;
-
-  @override
-  State<_FocusTimerEditor> createState() => _FocusTimerEditorState();
-}
-
-class _FocusTimerEditorState extends State<_FocusTimerEditor> {
-  late var settings = widget.settings;
-  bool saving = false;
-
-  Future<void> _save() async {
-    setState(() => saving = true);
-    try {
-      await settings.save();
-      if (!mounted) return;
-      Navigator.pop(context, settings);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Não foi possível salvar o tempo no aparelho.'),
-        ),
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => SafeArea(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Tempo do Modo Foco',
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'A escolha vale para todas as provas e fica salva no aparelho.',
-            style: TextStyle(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          SegmentedButton<FocusTimeLimit>(
-            segments: const [
-              ButtonSegment(
-                value: FocusTimeLimit.none,
-                label: Text('Livre'),
-                icon: Icon(Icons.schedule_rounded),
-              ),
-              ButtonSegment(
-                value: FocusTimeLimit.total,
-                label: Text('Prova'),
-                icon: Icon(Icons.hourglass_bottom_rounded),
-              ),
-              ButtonSegment(
-                value: FocusTimeLimit.perQuestion,
-                label: Text('Questão'),
-                icon: Icon(Icons.timer_rounded),
-              ),
-            ],
-            selected: {settings.limit},
-            onSelectionChanged: (selection) => setState(
-              () => settings = settings.copyWith(limit: selection.first),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          _TimeStepper(
-            label: 'Tempo total da prova',
-            value: settings.totalMinutes,
-            unit: 'min',
-            min: FocusTimerSettings.minTotalMinutes,
-            max: FocusTimerSettings.maxTotalMinutes,
-            step: FocusTimerSettings.totalMinutesStep,
-            enabled: settings.limit == FocusTimeLimit.total,
-            onChanged: (minutes) => setState(
-              () => settings = settings.copyWith(totalMinutes: minutes),
-            ),
-          ),
-          _TimeStepper(
-            label: 'Tempo por questão',
-            value: settings.questionSeconds,
-            unit: 's',
-            min: FocusTimerSettings.minQuestionSeconds,
-            max: FocusTimerSettings.maxQuestionSeconds,
-            step: FocusTimerSettings.questionSecondsStep,
-            enabled: settings.limit == FocusTimeLimit.perQuestion,
-            onChanged: (seconds) => setState(
-              () => settings = settings.copyWith(questionSeconds: seconds),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          FilledButton.icon(
-            onPressed: saving ? null : _save,
-            icon: const Icon(Icons.check_rounded),
-            label: Text(saving ? 'Salvando' : 'Salvar tempo'),
-          ),
-          TextButton(
-            onPressed: saving ? null : () => Navigator.pop(context),
-            child: const Text('Cancelar'),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-class _TimeStepper extends StatelessWidget {
-  const _TimeStepper({
-    required this.label,
-    required this.value,
-    required this.unit,
-    required this.min,
-    required this.max,
-    required this.step,
-    required this.enabled,
-    required this.onChanged,
-  });
-  final String label;
-  final int value;
-  final String unit;
-  final int min;
-  final int max;
-  final int step;
-  final bool enabled;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) => Opacity(
-    opacity: enabled ? 1 : .45,
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(label, style: Theme.of(context).textTheme.titleMedium),
-        ),
-        IconButton(
-          tooltip: 'Diminuir $label',
-          onPressed: enabled && value > min
-              ? () => onChanged((value - step).clamp(min, max))
-              : null,
-          icon: const Icon(Icons.remove_circle_outline_rounded),
-        ),
-        SizedBox(
-          width: 72,
-          child: Semantics(
-            liveRegion: true,
-            label: '$label: $value $unit',
-            child: Text(
-              '$value $unit',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ),
-        ),
-        IconButton(
-          tooltip: 'Aumentar $label',
-          onPressed: enabled && value < max
-              ? () => onChanged((value + step).clamp(min, max))
-              : null,
-          icon: const Icon(Icons.add_circle_outline_rounded),
-        ),
-      ],
-    ),
-  );
 }
 
 class _QuestionStatus extends StatelessWidget {
@@ -1573,8 +1473,8 @@ class _QuestionNavigator extends StatelessWidget {
   );
 }
 
-class _MobileQuestionStrip extends StatelessWidget {
-  const _MobileQuestionStrip({
+class _MobileQuestionNavigator extends StatelessWidget {
+  const _MobileQuestionNavigator({
     required this.total,
     required this.current,
     required this.answers,
@@ -1590,25 +1490,109 @@ class _MobileQuestionStrip extends StatelessWidget {
   final List<Question> questions;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 48,
-    child: ListView.separated(
-      scrollDirection: Axis.horizontal,
-      itemCount: total,
-      separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.sm),
-      itemBuilder: (_, index) {
-        final questionId = questions[index].id;
-        return SizedBox(
-          width: 48,
-          child: _NumberButton(
-            index: index,
-            current: current == index,
-            answered: answers.containsKey(questionId),
-            marked: review.contains(questionId),
-            onTap: () => onSelect(index),
+  Widget build(BuildContext context) => IconButton(
+    tooltip: 'Navegador de questões',
+    onPressed: () => _showNavigator(context),
+    icon: const Icon(Icons.grid_view_rounded),
+    style: IconButton.styleFrom(
+      minimumSize: const Size(48, 48),
+      tapTargetSize: MaterialTapTargetSize.padded,
+    ),
+  );
+
+  void _showNavigator(BuildContext context) {
+    showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (context) => _QuestionNavigatorSheet(
+        total: total,
+        current: current,
+        answers: answers,
+        review: review,
+        questions: questions,
+        onSelect: (index) {
+          Navigator.pop(context);
+          onSelect(index);
+        },
+      ),
+    );
+  }
+}
+
+class _QuestionNavigatorSheet extends StatelessWidget {
+  const _QuestionNavigatorSheet({
+    required this.total,
+    required this.current,
+    required this.answers,
+    required this.review,
+    required this.questions,
+    required this.onSelect,
+  });
+  final int total;
+  final int current;
+  final Map<String, int> answers;
+  final Set<String> review;
+  final List<Question> questions;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Questões',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+              ),
+              Text(
+                '$total questões',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
-        );
-      },
+          const SizedBox(height: AppSpacing.md),
+          const _Legend(),
+          const SizedBox(height: AppSpacing.lg),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * 0.5,
+            ),
+            child: GridView.builder(
+              shrinkWrap: true,
+              physics: const ClampingScrollPhysics(),
+              itemCount: total,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 5,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                childAspectRatio: 1,
+              ),
+              itemBuilder: (_, index) {
+                final questionId = questions[index].id;
+                return _NumberButton(
+                  index: index,
+                  current: current == index,
+                  answered: answers.containsKey(questionId),
+                  marked: review.contains(questionId),
+                  onTap: () => onSelect(index),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
     ),
   );
 }

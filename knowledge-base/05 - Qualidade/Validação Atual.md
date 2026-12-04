@@ -7,10 +7,77 @@ nivel: {correcao: 0, testes: 0, acoplamento: 0, clareza: 0, seguranca: 0, robust
 fonte_codigo: [test/, qa/, .github/workflows/flutter-ci.yml]
 sha: 1a2b3c4d5e6f7890abcdef1234567890abcdef12
 confianca: alta
-atualizado: 2026-12-02
+atualizado: 2026-12-04
 ---
 
 # Qualidade e Validação Atual
+
+## Closeout verificável — 2026-12-04
+
+- **Novos testes (5 aprovados):**
+  `test/ux/publish_choice_test.dart` (1), `test/ux/profile_responsive_test.dart`
+  (2), `test/ux/exam_details_responsive_test.dart` (1) e
+  `test/ux/sync_sheet_local_test.dart` (1).
+- **Cobertura:** card de Publicar usa `AppRadius.card`; Perfil e Detalhe a
+  800×1280 com texto 2× sem overflow; folha de sincronização lendo contadores do
+  store local e reconciliando em “Sincronizar agora”.
+- **Limite:** a folha de sincronização é validada **apenas** com store local em
+  memória; não há chamada ao backend real. Tablet 800×1280, TalkBack/VoiceOver,
+  offline real e atualização real continuam `NÃO VERIFICADO` na
+  [[Matriz Manual de Validação]].
+- **Comandos executados nesta rodada:** `dart format` 189 arquivos/0 alterações;
+  `flutter analyze` sem issues; `flutter test` **646 aprovados e 4 ignorados**;
+  `bash qa/run_static.sh` exit 0 (documentação: 276 arquivos, 1.916 links
+  relativos e 650 wikilinks sem problemas; tokens de design sem fontSize
+  literal; 12 testes do site aprovados).
+
+## Lote 1 — Cronômetro pré-prova — 2026-12-04
+
+- **Novo teste:** `test/focus_timer_setup_test.dart` (2 aprovados) cobre
+  “Começar sem cronômetro” (limite `none` persistido) e escolha de limite total
+  persistida antes de abrir o `QuizPage`.
+- **Comandos:** `dart format` 192/0; `flutter analyze` sem issues; `flutter test`
+  **648 aprovados e 4 ignorados**; `bash qa/run_static.sh` exit 0.
+- **Limite:** validação em aparelho (timer real, TalkBack) continua na
+  [[Matriz Manual de Validação]].
+
+## Lote 6 — Site/PWA e release — 2026-12-04
+
+- **Site:** 12 testes Node verdes (simulador, fallback de ABI, rotas, paleta AA).
+- **Release:** workflow gera APK universal + ABIs + Web; gate de tamanho
+  universal ≤ 90 MiB; `tool/test_supabase_build_config.py` atualizado (2 builds).
+- **Comandos:** `bash qa/run_static.sh` exit 0; YAML do workflow validado.
+- **Limite:** build Android/Web e deploy Cloudflare só executam no runner; não
+  verificados localmente.
+
+## Lote 2 — Perfil (fatia local) — 2026-12-04
+
+- **Novo teste:** `profile shows real local counts` em
+  `test/ux/profile_responsive_test.dart` (Resumo com 2/3/4/1).
+- **Comandos:** `flutter analyze` sem issues; `flutter test` **649 aprovados e 4
+  ignorados**; `bash qa/run_static.sh` exit 0.
+- **Limite:** temas seguidos, publicados e coleções exigem backend/RLS; não
+  cobertos aqui.
+
+## Banco — migrations e RLS — 2026-12-04
+
+- **Migrations aplicadas localmente:** `202612040001_communities.sql`,
+  `202612040002_media_rights.sql`.
+- **Teste:** `supabase/tests/social_schema.sql` estendido com estrutura,
+  políticas, colunas de mídia e RLS funcional de comunidades.
+- **Comando:** `bash scripts/local_db_test.sh` → “Todos os testes PostgreSQL
+  locais passaram.”
+- **Limite:** aplicação remota (Supabase) e RLS com JWT real não foram exercidas;
+  o harness usa `auth.uid()` via `request.jwt.claim.sub` local.
+
+## Lote 4 — Comunidades (app) — 2026-12-04
+
+- **Novo teste:** `test/community_repository_test.dart` (3 aprovados) com
+  `CommunityStore` falso: estado vazio do visitante, lista/entrar e criar.
+- **Comandos:** `flutter analyze` sem issues; `flutter test` **652 aprovados e 4
+  ignorados**; `bash qa/run_static.sh` exit 0.
+- **Limite:** Supabase real (RLS com JWT) não exercido no app; RLS validada no
+  harness local.
 
 ## Persistência local de provas — 2026-12-02
 

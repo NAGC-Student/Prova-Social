@@ -79,21 +79,28 @@ class _OfflineDownloadButtonState extends State<OfflineDownloadButton> {
       busy
           ? 'Baixando prova…'
           : downloaded
-          ? 'Disponível offline'
-          : 'Baixar para usar offline',
+          ? 'Disponível sem internet'
+          : 'Baixar',
     ),
   );
 }
 
 class PageScroll extends StatelessWidget {
-  const PageScroll({super.key, required this.child, this.maxWidth = 1200});
+  const PageScroll({
+    super.key,
+    required this.child,
+    this.maxWidth = 1200,
+    this.controller,
+  });
   final Widget child;
   final double maxWidth;
+  final ScrollController? controller;
 
   @override
   Widget build(BuildContext context) {
     final compact = MediaQuery.sizeOf(context).width < 600;
     return SingleChildScrollView(
+      controller: controller,
       padding: EdgeInsets.fromLTRB(
         compact ? 16 : 24,
         compact ? 20 : 28,
@@ -209,11 +216,13 @@ class Meta extends StatelessWidget {
 class UserTile extends StatelessWidget {
   const UserTile({
     required this.onLogin,
+    required this.onAbout,
     required this.onSignOut,
     required this.signingOut,
     super.key,
   });
   final VoidCallback onLogin;
+  final VoidCallback onAbout;
   final Future<void> Function() onSignOut;
   final bool signingOut;
 
@@ -248,6 +257,7 @@ class UserTile extends StatelessWidget {
           onSelected: (value) async {
             if (value == 'logout') await onSignOut();
             if (value == 'login') onLogin();
+            if (value == 'about') onAbout();
           },
           itemBuilder: (_) => [
             const PopupMenuItem(value: 'about', child: Text('Ajuda / sobre')),

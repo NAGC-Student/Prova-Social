@@ -212,12 +212,18 @@ void main() {
     final paragraph = tester.renderObject<RenderParagraph>(find.text('Dois'));
     expect(paragraph.text.style?.color, AppTheme.dark.colorScheme.onSurface);
 
-    await tester.tap(find.text('2'));
+    // Abrir o navegador de questões (bottom sheet) e ir para a questão 2.
+    await tester.tap(find.byTooltip('Navegador de questões'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('2').last);
     await tester.pump(const Duration(milliseconds: 200));
+    // Reabrir o navegador para verificar o estado da questão 1.
+    await tester.tap(find.byTooltip('Navegador de questões'));
+    await tester.pumpAndSettle();
     final answeredQuestion = tester.widget<AnimatedContainer>(
       find
           .ancestor(
-            of: find.text('1'),
+            of: find.text('1').last,
             matching: find.byType(AnimatedContainer),
           )
           .first,
@@ -404,7 +410,7 @@ void main() {
       ),
     );
     await _pumpWithoutWaitingForRecurringTimers(tester);
-    final queuedStatus = find.textContaining('aguardando correção');
+    final queuedStatus = find.textContaining('Suas respostas estão prontas');
     for (
       var attempt = 0;
       attempt < 20 && queuedStatus.evaluate().isEmpty;
@@ -448,12 +454,12 @@ void main() {
     );
     await _pumpWithoutWaitingForRecurringTimers(tester);
     for (var attempt = 0; attempt < 20; attempt++) {
-      if (find.text('Entrar e sincronizar').evaluate().isNotEmpty) break;
+      if (find.text('Entrar para ver o resultado').evaluate().isNotEmpty) break;
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.text('Entrar e sincronizar'), findsOneWidget);
+    expect(find.text('Entrar para ver o resultado'), findsOneWidget);
 
-    await tester.tap(find.text('Entrar e sincronizar'));
+    await tester.tap(find.text('Entrar para ver o resultado'));
     for (var attempt = 0; attempt < 20; attempt++) {
       await tester.pump(const Duration(milliseconds: 100));
       if (find.text('Resultado').evaluate().isNotEmpty) break;

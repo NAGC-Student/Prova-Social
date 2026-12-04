@@ -13,7 +13,7 @@ class BrandIcon extends StatelessWidget {
     label: 'Prova Social',
     image: true,
     child: SvgPicture.asset(
-      'assets/branding/app_icon.svg',
+      'assets/branding/book_mark.svg',
       width: size,
       height: size,
       colorFilter: color != null
@@ -31,29 +31,11 @@ class BrandMark extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     label: 'Prova Social',
     image: true,
-    child: Container(
+    child: SvgPicture.asset(
+      'assets/branding/book_mark.svg',
       width: size,
       height: size,
-      padding: EdgeInsets.all(size * .09),
-      decoration: BoxDecoration(
-        color: EmeraldColors.backgroundSecondary,
-        border: Border.all(color: EmeraldColors.borderHighlight),
-        borderRadius: BorderRadius.circular(size * .3),
-        boxShadow: [
-          BoxShadow(
-            color: EmeraldColors.primaryGlow.withValues(alpha: .08),
-            blurRadius: 16,
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(size * .2),
-        child: Image.asset(
-          'assets/branding/app_icon.png',
-          fit: BoxFit.cover,
-          filterQuality: FilterQuality.medium,
-        ),
-      ),
+      fit: BoxFit.contain,
     ),
   );
 }

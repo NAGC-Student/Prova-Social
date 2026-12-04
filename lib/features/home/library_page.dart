@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/backend/local_exam_store.dart';
@@ -10,7 +9,9 @@ import '../../domain/models/exam.dart';
 import '../publish/publish_page.dart';
 import 'home_common.dart';
 
-class LibraryPage extends StatelessWidget {
+enum LibrarySection { top, saved, offline }
+
+class LibraryPage extends StatefulWidget {
   const LibraryPage({
     required this.exams,
     required this.localExams,
@@ -29,6 +30,7 @@ class LibraryPage extends StatelessWidget {
     required this.completedAttempts,
     required this.onPending,
     required this.onResult,
+    required this.signedIn,
     super.key,
   });
 
@@ -49,19 +51,139 @@ class LibraryPage extends StatelessWidget {
   final Map<String, ExamResult> completedAttempts;
   final ValueChanged<PendingAttempt> onPending;
   final ValueChanged<ExamResult> onResult;
+  final bool signedIn;
+
+  @override
+  State<LibraryPage> createState() => LibraryPageState();
+}
+
+class LibraryPageState extends State<LibraryPage> {
+  final _scrollController = ScrollController();
+  final _inProgressKey = GlobalKey();
+  final _offlineKey = GlobalKey();
+  final _savedKey = GlobalKey();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void scrollTo(LibrarySection section) {
+    if (section == LibrarySection.top) {
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          0,
+          duration: AppMotion.of(context, AppMotion.normal),
+          curve: Curves.easeOutCubic,
+        );
+      }
+      return;
+    }
+    final key = switch (section) {
+      LibrarySection.saved => _savedKey,
+      LibrarySection.offline => _offlineKey,
+      LibrarySection.top => null,
+    };
+    if (key == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final target = key.currentContext;
+      if (target == null) return;
+      Scrollable.ensureVisible(
+        target,
+        alignment: .05,
+        duration: AppMotion.of(context, AppMotion.normal),
+        curve: Curves.easeOutCubic,
+      );
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  @override
+  Widget build(BuildContext context) => _LibraryContent(
+    scrollController: _scrollController,
+    inProgressKey: _inProgressKey,
+    offlineKey: _offlineKey,
+    savedKey: _savedKey,
+    exams: widget.exams,
+    localExams: widget.localExams,
+    localError: widget.localError,
+    onRetryLocal: widget.onRetryLocal,
+    onRemoveDownload: widget.onRemoveDownload,
+    onExplore: widget.onExplore,
+    onPublish: widget.onPublish,
+    saved: widget.saved,
+    onOpen: widget.onOpen,
+    onSignIn: widget.onSignIn,
+    onSave: widget.onSave,
+    pendingAttempts: widget.pendingAttempts,
+    startedExams: widget.startedExams,
+    onContinue: widget.onContinue,
+    completedAttempts: widget.completedAttempts,
+    onPending: widget.onPending,
+    onResult: widget.onResult,
+    signedIn: widget.signedIn,
+  );
+}
+
+class _LibraryContent extends StatelessWidget {
+  const _LibraryContent({
+    required this.scrollController,
+    required this.inProgressKey,
+    required this.offlineKey,
+    required this.savedKey,
+    required this.exams,
+    required this.localExams,
+    required this.localError,
+    required this.onRetryLocal,
+    required this.onRemoveDownload,
+    required this.onExplore,
+    required this.onPublish,
+    required this.saved,
+    required this.onOpen,
+    required this.onSignIn,
+    required this.onSave,
+    required this.pendingAttempts,
+    required this.startedExams,
+    required this.onContinue,
+    required this.completedAttempts,
+    required this.onPending,
+    required this.onResult,
+    required this.signedIn,
+  });
+
+  final ScrollController scrollController;
+  final GlobalKey inProgressKey;
+  final GlobalKey offlineKey;
+  final GlobalKey savedKey;
+  final List<LocalExam> localExams;
+  final String? localError;
+  final VoidCallback onRetryLocal;
+  final Future<void> Function(LocalExam exam) onRemoveDownload;
+  final VoidCallback onExplore;
+  final VoidCallback onPublish;
+  final List<Exam> exams;
+  final Set<String> saved;
+  final ValueChanged<Exam> onOpen;
+  final VoidCallback onSignIn;
+  final ValueChanged<String> onSave;
+  final List<PendingAttempt> pendingAttempts;
+  final List<Exam> startedExams;
+  final ValueChanged<Exam> onContinue;
+  final Map<String, ExamResult> completedAttempts;
+  final ValueChanged<PendingAttempt> onPending;
+  final ValueChanged<ExamResult> onResult;
+  final bool signedIn;
 
   @override
   Widget build(BuildContext context) {
     final savedExams = exams.where((exam) => saved.contains(exam.id)).toList();
-    final signedIn = Supabase.instance.client.auth.currentUser != null;
     final downloadedExams = localExams
         .where((item) => item.downloaded)
         .toList(growable: false);
-    final offlineImageBytes = downloadedExams.fold<int>(
-      0,
-      (total, item) => total + item.offlineImageBytes,
-    );
     return PageScroll(
+      controller: scrollController,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -81,7 +203,7 @@ class LibraryPage extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'Acesse suas provas salvas e gerencie seus arquivos.',
+            'Provas salvas, downloads e histórico de estudo.',
             style: Theme.of(context).textTheme.bodyLarge,
           ),
           const SizedBox(height: 24),
@@ -112,12 +234,12 @@ class LibraryPage extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Privadas neste aparelho',
+                            'Provas privadas',
                             style: Theme.of(context).textTheme.titleLarge,
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Suas provas privadas ficam neste aparelho. Exporte uma cópia antes de limpar dados ou desinstalar.',
+                            'Seus rascunhos são privados. Você escolhe se quer compartilhar uma prova.',
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
                         ],
@@ -134,17 +256,6 @@ class LibraryPage extends StatelessWidget {
                     label: const Text('Importar ou criar prova'),
                   ),
                 ),
-                if (!signedIn) ...[
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: onSignIn,
-                      icon: const Icon(Icons.login_rounded),
-                      label: const Text('Entrar na conta'),
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
@@ -162,9 +273,14 @@ class LibraryPage extends StatelessWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Entre para acessar favoritos públicos. As provas locais continuam privadas.',
+                        'Entre para sincronizar suas provas e respostas entre dispositivos.',
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    TextButton(
+                      onPressed: onSignIn,
+                      child: const Text('Entrar'),
                     ),
                   ],
                 ),
@@ -184,7 +300,7 @@ class LibraryPage extends StatelessWidget {
           ],
           if (startedExams.isNotEmpty) ...[
             const SizedBox(height: 28),
-            const SectionTitle('Em andamento neste aparelho'),
+            SectionTitle('Em andamento', key: inProgressKey),
             ...startedExams.map(
               (exam) => ListTile(
                 leading: const Icon(Icons.play_circle_outline),
@@ -195,28 +311,30 @@ class LibraryPage extends StatelessWidget {
             ),
             const SizedBox(height: 16),
           ],
-          if (downloadedExams.isNotEmpty) ...[
-            const SectionTitle('Baixadas para uso offline'),
-            Text(
-              '${_formatByteSize(offlineImageBytes)} ocupados por imagens offline',
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+          const SizedBox(height: 28),
+          SectionTitle('Disponíveis sem internet', key: offlineKey),
+          if (downloadedExams.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'Nenhuma prova baixada ainda. Abra uma prova e escolha "Baixar para estudar sem internet".',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
+            )
+          else ...[
             ...downloadedExams.map(
               (item) => ListTile(
                 leading: const Icon(Icons.download_done_rounded),
                 title: Text(item.title),
-                subtitle: Text(
-                  '${item.questions.length} questões · '
-                  '${_formatByteSize(item.offlineImageBytes)} em imagens',
-                ),
+                subtitle: Text('${item.questions.length} questões'),
                 onTap: () => onOpen(item.exam),
                 trailing: Wrap(
                   spacing: 0,
                   children: [
                     IconButton(
-                      tooltip: 'Começar prova offline',
+                      tooltip: 'Começar sem internet',
                       onPressed: () => onOpen(item.exam),
                       icon: const Icon(Icons.play_arrow_rounded),
                     ),
@@ -229,8 +347,8 @@ class LibraryPage extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
           ],
+          const SizedBox(height: 16),
           ...localExams
               .where((item) => !item.downloaded)
               .map(
@@ -300,7 +418,7 @@ class LibraryPage extends StatelessWidget {
                 subtitle: Text(
                   item.state == AttemptSyncState.requiresAttention
                       ? 'Requer atenção'
-                      : 'Salva no aparelho',
+                      : 'Aguardando correção',
                 ),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => onPending(item),
@@ -316,16 +434,14 @@ class LibraryPage extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.check_circle_outline_rounded),
                 title: Text(result.exam.title),
-                subtitle: Text(
-                  result.exam.isLocal ? 'Salva no aparelho' : 'Sincronizada',
-                ),
+                subtitle: Text(result.exam.isLocal ? 'Privada' : 'Atualizada'),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => onResult(result),
               ),
             ),
             const SizedBox(height: 20),
           ],
-          const SectionTitle('Provas salvas'),
+          SectionTitle('Provas salvas', key: savedKey),
           const SizedBox(height: 12),
           if (savedExams.isEmpty)
             EmptyState(
@@ -358,7 +474,3 @@ class LibraryPage extends StatelessWidget {
     );
   }
 }
-
-String _formatByteSize(int bytes) => bytes < 1024 * 1024
-    ? '${(bytes / 1024).toStringAsFixed(0)} KB'
-    : '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';

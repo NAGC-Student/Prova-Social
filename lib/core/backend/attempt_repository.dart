@@ -134,9 +134,8 @@ class AttemptRepository implements AttemptSubmitter {
           code == 'PGRST202';
       throw AttemptSubmissionException(
         message: code == 'PGRST202'
-            ? 'O serviço de correção precisa ser atualizado. '
-                  'Sua entrega continua salva no aparelho.'
-            : error.message,
+            ? 'A correção ainda não está pronta. Tente novamente mais tarde.'
+            : 'Não foi possível enviar suas respostas. Tente novamente mais tarde.',
         transient: transient,
         cause: error,
       );

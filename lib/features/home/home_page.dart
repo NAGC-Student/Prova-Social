@@ -15,7 +15,9 @@ import '../publish/publish_page.dart';
 import '../auth/auth_page.dart';
 import '../result/result_page.dart';
 import '../search/search_page.dart';
+import 'about_dialog.dart';
 import 'home.dart';
+import 'sync_status_sheet.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -46,6 +48,9 @@ class _HomePageState extends State<HomePage> {
   bool signingOut = false;
   String? loadError;
   StreamSubscription<AuthState>? authSubscription;
+  final libraryKey = GlobalKey<LibraryPageState>();
+  int _loadGeneration = 0;
+  int _savedMutationVersion = 0;
 
   @override
   void initState() {
@@ -74,26 +79,30 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _loadContent() async {
+    final generation = ++_loadGeneration;
+    final savedMutation = _savedMutationVersion;
     try {
       final page = await repository.publishedExamPage();
       final loadedSaved = await repository.savedExamIds();
       final loadedSavedExams = await repository.savedExamModels();
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         exams = page.exams;
         catalogCursor = page.nextCursor;
         catalogHasMore = page.hasMore;
         loadingMoreExams = false;
         loadMoreError = null;
-        savedExams = loadedSavedExams;
-        saved
-          ..clear()
-          ..addAll(loadedSaved);
+        if (savedMutation == _savedMutationVersion) {
+          savedExams = loadedSavedExams;
+          saved
+            ..clear()
+            ..addAll(loadedSaved);
+        }
         loading = false;
         loadError = null;
       });
     } catch (_) {
-      if (mounted) {
+      if (mounted && generation == _loadGeneration) {
         setState(() {
           loading = false;
           loadError = 'Verifique sua conexão e tente carregar novamente.';
@@ -107,7 +116,7 @@ class _HomePageState extends State<HomePage> {
       context: context,
       exams: exams,
       initial: homeFilters,
-      title: 'Filtrar provas carregadas',
+      title: 'Filtrar provas',
     );
     if (!mounted || filters == null) return;
     setState(() => homeFilters = filters);
@@ -187,7 +196,7 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  Future<void> _loadAttempts() async {
+  Future<void> _reloadAttempts() async {
     await _loadLocal();
     try {
       final started = await attemptSync.store.startedExams();
@@ -200,6 +209,14 @@ class _HomePageState extends State<HomePage> {
           completedAttempts = completed;
         });
       }
+    } catch (_) {
+      // O catálogo continua utilizável; a biblioteca tentará novamente depois.
+    }
+  }
+
+  Future<void> _loadAttempts() async {
+    await _reloadAttempts();
+    try {
       await attemptSync.syncDue();
       final refreshedPending = await attemptSync.store.pending();
       final refreshedCompleted = await attemptSync.store.completed();
@@ -214,47 +231,69 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  Future<void> _selectTab(int value) async {
-    if (value == 2 && Supabase.instance.client.auth.currentUser == null) {
-      final login = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Entrar para publicar'),
-          content: const Text(
-            'Você precisa de uma conta para importar ou criar provas. Deseja entrar agora?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Depois'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Entrar'),
-            ),
-          ],
-        ),
-      );
-      if (login == true) {
-        await _openLogin();
-        if (!mounted) return;
-        if (Supabase.instance.client.auth.currentUser != null) {
-          setState(() => currentTab = value);
-        }
-      }
-      return;
-    }
-    setState(() => currentTab = value);
+  void _selectTab(int value) => setState(() => currentTab = value);
+
+  Future<bool> _ensureSignedIn() async {
+    if (Supabase.instance.client.auth.currentUser != null) return true;
+    await _openLogin();
+    return mounted && Supabase.instance.client.auth.currentUser != null;
   }
 
-  void _toggleSave(String id) {
+  Future<bool> _toggleSave(String id) async {
+    final wasSaved = saved.contains(id);
+    if (!await _ensureSignedIn() || !mounted) return false;
+    _savedMutationVersion++;
     setState(() {
-      if (saved.contains(id)) {
+      if (wasSaved) {
         saved.remove(id);
       } else {
         saved.add(id);
       }
     });
+    try {
+      if (wasSaved) {
+        await repository.removeSavedExam(id);
+      } else {
+        await repository.saveExam(id);
+      }
+    } catch (_) {
+      if (!mounted) return false;
+      setState(() {
+        if (wasSaved) {
+          saved.add(id);
+        } else {
+          saved.remove(id);
+        }
+      });
+      _savedMutationVersion++;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Não foi possível salvar a prova. Tente novamente.'),
+        ),
+      );
+      return false;
+    }
+    try {
+      final loadedSaved = await repository.savedExamIds();
+      final refreshed = await repository.savedExamModels();
+      if (!mounted) return true;
+      setState(() {
+        saved
+          ..clear()
+          ..addAll(loadedSaved);
+        if (wasSaved) {
+          saved.remove(id);
+        } else {
+          saved.add(id);
+        }
+        savedExams = refreshed;
+      });
+    } catch (_) {
+      // A escrita já foi concluída; uma leitura lenta não deve desfazer o
+      // estado otimista nem mostrar uma falha falsa.
+    }
+    _savedMutationVersion++;
+    return true;
   }
 
   void _openExam(Exam exam) {
@@ -262,6 +301,9 @@ class _HomePageState extends State<HomePage> {
       MaterialPageRoute<void>(
         builder: (_) => ExamDetails(
           exam: exam,
+          saved: saved.contains(exam.id),
+          onSave: () => _toggleSave(exam.id),
+          onSignIn: _openLogin,
           isDownloaded: localExams.any(
             (item) => item.id == exam.id && item.downloaded,
           ),
@@ -313,6 +355,22 @@ class _HomePageState extends State<HomePage> {
     _selectTab(4);
   }
 
+  void _openLibrarySection(LibrarySection section) {
+    setState(() => currentTab = 3);
+    libraryKey.currentState?.scrollTo(section);
+  }
+
+  Future<void> _openSyncStatus() => showSyncStatusSheet(
+    context: context,
+    snapshot: SyncStatusSnapshot(
+      pending: pendingAttempts,
+      started: startedExams,
+      completed: completedAttempts,
+    ),
+    attemptSync: attemptSync,
+    onChanged: _reloadAttempts,
+  );
+
   Future<void> _signOut() async {
     await Supabase.instance.client.auth.signOut();
     if (mounted) setState(() {});
@@ -340,16 +398,20 @@ class _HomePageState extends State<HomePage> {
           loadMoreError: loadMoreError,
           onLoadMore: _loadMoreExams,
           saved: saved,
-          onSave: _toggleSave,
+          onSave: (id) => unawaited(_toggleSave(id)),
           onOpen: _openExam,
           onPublish: () => _selectTab(2),
           onContinue: _continueAttempt,
           onFiltersChanged: _setHomeFilters,
           onClearFilters: _clearHomeFilters,
+          signedIn: Supabase.instance.client.auth.currentUser != null,
+          onSignIn: _openLogin,
         ),
-        SearchPage(search: repository.search, onOpen: _openExam),
+        SearchPage(onOpen: _openExam, onSignIn: _openLogin),
         const PublishPage(),
         LibraryPage(
+          key: libraryKey,
+          signedIn: Supabase.instance.client.auth.currentUser != null,
           exams: savedExams,
           localExams: localExams,
           localError: localError,
@@ -360,7 +422,7 @@ class _HomePageState extends State<HomePage> {
           saved: saved,
           onOpen: _openExam,
           onSignIn: _openLogin,
-          onSave: _toggleSave,
+          onSave: (id) => unawaited(_toggleSave(id)),
           pendingAttempts: pendingAttempts,
           startedExams: startedExams,
           onContinue: _continueAttempt,
@@ -382,10 +444,19 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
         ProfilePage(
-          onLibrary: () => _selectTab(3),
+          onSaved: () => _openLibrarySection(LibrarySection.saved),
+          onOffline: () => _openLibrarySection(LibrarySection.offline),
+          onSync: _openSyncStatus,
           onSignIn: _openLogin,
+          onExplore: () => _selectTab(1),
           onSignOut: _signOut,
           signingOut: signingOut,
+          stats: ProfileStats(
+            started: startedExams.length,
+            completed: completedAttempts.length,
+            saved: saved.length,
+            offline: localExams.length,
+          ),
         ),
       ];
 
@@ -423,6 +494,7 @@ class _HomePageState extends State<HomePage> {
                               width: 208,
                               child: UserTile(
                                 onLogin: _openLogin,
+                                onAbout: () => showAppAboutDialog(context),
                                 onSignOut: _signOut,
                                 signingOut: signingOut,
                               ),
@@ -438,7 +510,11 @@ class _HomePageState extends State<HomePage> {
                 children: [
                   if (desktop)
                     DesktopTopBar(
-                      onSearch: () => openGlobalSearch(context, _openExam),
+                      onSearch: () => openGlobalSearch(
+                        context,
+                        _openExam,
+                        onSignIn: _openLogin,
+                      ),
                       onProfile: _openProfile,
                       signingOut: signingOut,
                     ),

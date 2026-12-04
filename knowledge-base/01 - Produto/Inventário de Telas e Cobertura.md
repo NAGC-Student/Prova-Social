@@ -7,10 +7,42 @@ nivel: {correcao: 3, testes: 2, acoplamento: 2, clareza: 3, seguranca: 3, robust
 fonte_codigo: [lib/features/, lib/app.dart, lib/core/navigation/, test/]
 sha: 05a8fc1aab92d43f58ad7da8b24e710f9874d281
 confianca: alta
-atualizado: 2026-12-01
+atualizado: 2026-12-03
 ---
 
 # Inventário de telas, navegação e cobertura
+
+## Inventário atual — 2026-12-03
+
+A seção histórica abaixo (2026-11-05) está superada neste ponto: `home_page.dart`
+tem **563 linhas** e não contém mais `_LibraryPage`, `_ProfilePage` nem
+`_ExamDetails`. As telas foram separadas em arquivos próprios:
+
+| Tela | Arquivo | Linhas | Evidência de montagem/teste |
+|---|---|---:|---|
+| `HomePage` | `lib/features/home/home_page.dart` | 563 | `home_page.dart:420-486` seleciona as páginas; `test/ux/home_layout_test.dart` |
+| `HomeFeed` | `lib/features/home/home_feed.dart` | 299 | `home_page.dart:420`; `test/ux/home_layout_test.dart:72-137` |
+| `LibraryPage` / `LibraryPageState` | `lib/features/home/library_page.dart` | 510 | `home_page.dart:442`; `test/ux/navigation_consistency_test.dart:276` |
+| `ProfilePage` | `lib/features/home/profile_page.dart` | 170 | `home_page.dart:476`; `test/ux/navigation_consistency_test.dart:212` |
+| `ExamDetails` | `lib/features/home/exam_details.dart` | 291 | aberto por `home_page.dart:330-334`; `test/ux/save_exam_test.dart:263` |
+| `SearchPage` | `lib/features/search/search_page.dart` | 933 | `home_page.dart:440`; `test/ux/search_test.dart` |
+| `PublishPage` | `lib/features/publish/publish_page.dart` | 2.542 | `home_page.dart:441`; `test/ux/prompt_redesign_test.dart` |
+| `AuthPage` | `lib/features/auth/auth_page.dart` | 480 | `test/ux/auth_page_test.dart` |
+| `OnboardingPage` | `lib/features/onboarding/onboarding_page.dart` | 441 | `test/onboarding_flow_test.dart`, `test/onboarding_responsive_test.dart` |
+
+- A navegação real continua sem tabela de rotas declarativa: `lib/app.dart`
+  mantém uma `onGenerateRoute` para deep link e o restante é imperativo. A
+  navegação principal usa `NavigationBar` no mobile e `NavigationRail` no
+  desktop (`lib/features/home/home_page.dart:490-555`), com os cinco destinos
+  `Início, Explorar, Publicar, Biblioteca, Perfil`
+  (`lib/features/home/home_common.dart:16-32`).
+- `ExamListTile` já é o componente compartilhado de lista
+  (`lib/core/widgets/exam_list_tile.dart:12`), usado pela Home
+  (`lib/features/home/home_feed.dart:291`).
+- Cobertura direta por tela é maior do que a baseline registrava: onboarding
+  (13 testes focados), Home/layout (5), salvar/detalhe (11), login (4), Perfil/
+  navegação/estados vazios/sincronização/sobre (12). Continua **não** existindo
+  `integration_test/` para importar → revisar → publicar → fazer → finalizar.
 
 > **Baseline histórica:** contagens, caminhos, linhas e cobertura abaixo foram
 > medidos em 2026-11-05 e ficaram desatualizados após mudanças posteriores.

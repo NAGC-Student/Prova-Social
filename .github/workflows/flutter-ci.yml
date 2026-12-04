@@ -694,6 +694,21 @@ jobs:
             --dart-define=APP_ENV=production \
             --dart-define=WEB_AUTH_CALLBACK="https://prova-social.pages.dev/app/"
 
+      - name: Compilar APK universal
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          flutter build apk --release \
+            --dart-define-from-file="$RUNNER_TEMP/prova-social-supabase.json" \
+            --dart-define=APP_ENV=production \
+            --dart-define=WEB_AUTH_CALLBACK="https://prova-social.pages.dev/app/"
+          test -f build/app/outputs/flutter-apk/app-release.apk
+
       - name: Relatar tamanho dos APKs
         run: |
           python3 tool/apk_size_report.py \
@@ -711,13 +726,16 @@ jobs:
 
           MAX_ARM64_MIB = 50
           MAX_OTHER_MIB = 70
+          MAX_UNIVERSAL_MIB = 90
 
           report = json.loads(Path("build/apk-sizes.json").read_text())
           exceeded = []
           for apk in report["apks"]:
               name = apk["name"]
               mib = apk["bytes"] / (1024 * 1024)
-              if "arm64" in name and mib > MAX_ARM64_MIB:
+              if name == "app-release.apk" and mib > MAX_UNIVERSAL_MIB:
+                  exceeded.append(f"{name}: {mib:.2f} MiB (limite {MAX_UNIVERSAL_MIB} MiB)")
+              elif "arm64" in name and mib > MAX_ARM64_MIB:
                   exceeded.append(f"{name}: {mib:.2f} MiB (limite {MAX_ARM64_MIB} MiB)")
               elif mib > MAX_OTHER_MIB:
                   exceeded.append(f"{name}: {mib:.2f} MiB (limite {MAX_OTHER_MIB} MiB)")
@@ -726,7 +744,7 @@ jobs:
               for msg in exceeded:
                   print(f"::error::{msg}")
               raise SystemExit("APK excede orçamento de tamanho.")
-          print(f"Todos os APKs dentro do orçamento (arm64 ≤ {MAX_ARM64_MIB} MiB, outros ≤ {MAX_OTHER_MIB} MiB).")
+          print(f"Todos os APKs dentro do orçamento (universal ≤ {MAX_UNIVERSAL_MIB} MiB, arm64 ≤ {MAX_ARM64_MIB} MiB, outros ≤ {MAX_OTHER_MIB} MiB).")
           PY
 
       - name: Compilar Flutter Web para release
@@ -768,6 +786,7 @@ jobs:
             build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
             build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
             build/app/outputs/flutter-apk/app-x86_64-release.apk
+            build/app/outputs/flutter-apk/app-release.apk
             build/release/prova-social-web-${GITHUB_REF_NAME}.zip
             build/apk-sizes.json
             build/apk-sizes.md

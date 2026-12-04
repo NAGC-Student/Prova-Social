@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/backend/auth_repository.dart';
+import '../../core/widgets/brand_loading.dart';
 import 'auth_callback_error_page.dart';
 import 'auth_page.dart';
 import '../home/home_page.dart';
@@ -105,7 +106,7 @@ class _AuthGateState extends State<AuthGate> {
       );
     }
     if (completed == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(body: Center(child: BrandLoading()));
     }
     return completed! ? const HomePage() : const OnboardingPage();
   }

@@ -3,27 +3,36 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../core/backend/exam_repository.dart';
+import '../../core/backend/community_repository.dart';
+import '../../core/backend/search_repository.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/brand.dart';
 import '../../core/widgets/exam_list_tile.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/emerald_backdrop.dart';
 import '../../core/widgets/skeleton.dart';
 import '../../domain/models/exam.dart';
+import '../community/communities_page.dart';
 import 'exam_source_directory.dart';
 
 class SearchPage extends StatefulWidget {
   const SearchPage({
-    required this.search,
     required this.onOpen,
+    this.onSignIn,
+    this.repository,
+    this.search,
     this.openExternalSearch,
     super.key,
   });
-  final Future<List<Exam>> Function(String) search;
   final ValueChanged<Exam> onOpen;
+  final VoidCallback? onSignIn;
+  final SearchRepository? repository;
+  final Future<List<Exam>> Function(String query)? search;
   final Future<bool> Function(Uri uri)? openExternalSearch;
+
   @override
   State<SearchPage> createState() => _SearchPageState();
 }
@@ -53,7 +62,7 @@ class ExamSearchFilters {
       .where((exam) {
         if (year != null && exam.year != year) return false;
         if (category != null && exam.category != category) return false;
-        if (source != null && exam.author != source) return false;
+        if (source != null && exam.sourceType.name != source) return false;
         if (board != null && exam.board != board) return false;
         if (institution != null && exam.institution != institution) {
           return false;
@@ -97,8 +106,7 @@ Future<ExamSearchFilters?> showExamSearchFilters({
           .toSet()
           .toList()
         ..sort();
-  final sources = candidates.map((exam) => exam.author).toSet().toList()
-    ..sort();
+  const sources = ['official', 'community', 'unverified'];
   final boards =
       candidates
           .map((exam) => exam.board)
@@ -206,9 +214,14 @@ Future<ExamSearchFilters?> showExamSearchFilters({
                         updateSheet(() => instanceFilter = value),
                   ),
                 _FilterDropdown(
-                  label: 'Fonte',
+                  label: 'Procedência',
                   value: sourceFilter,
                   options: sources,
+                  optionLabels: const {
+                    'official': 'Fonte oficial',
+                    'community': 'Enviada pela comunidade',
+                    'unverified': 'Fonte não verificada',
+                  },
                   onChanged: (value) => updateSheet(() => sourceFilter = value),
                 ),
                 _FilterDropdown(
@@ -268,11 +281,15 @@ class _SearchPageState extends State<SearchPage> {
   Timer? _debounce;
   int _revision = 0;
   bool _loading = false;
+  bool _hasMore = false;
+  bool _loadingMore = false;
+  String? _loadMoreError;
   String _query = '';
   String? _error;
   String? _sourceError;
   String? _openingSource;
   List<Exam> _results = [];
+  List<Exam> _filterOptions = [];
   List<String> _recentQueries = const [];
   int? _yearFilter;
   String? _categoryFilter;
@@ -282,6 +299,9 @@ class _SearchPageState extends State<SearchPage> {
   String? _instanceFilter;
   String? _topicFilter;
   String? _authorFilter;
+
+  SearchRepository get _repository =>
+      widget.repository ?? SupabaseSearchRepository();
 
   @override
   void initState() {
@@ -363,6 +383,9 @@ class _SearchPageState extends State<SearchPage> {
       _sourceError = null;
       _openingSource = null;
       _results = [];
+      _filterOptions = [];
+      _hasMore = false;
+      _loadMoreError = null;
       _yearFilter = null;
       _categoryFilter = null;
       _sourceFilter = null;
@@ -400,10 +423,27 @@ class _SearchPageState extends State<SearchPage> {
 
   Future<void> _run(String query, int revision) async {
     try {
-      final results = await widget.search(query);
+      final injectedSearch = widget.search;
+      final results = injectedSearch != null
+          ? await injectedSearch(query)
+          : await _repository.searchExamsAsModels(
+              query: query,
+              category: _categoryFilter,
+              year: _yearFilter,
+              board: _boardFilter,
+              sourceType: _sourceFilter,
+              disciplina: _topicFilter,
+              institution: _institutionFilter,
+              instance: _instanceFilter,
+              author: _authorFilter,
+              limit: 21,
+            );
       if (!mounted || revision != _revision) return;
       setState(() {
-        _results = results;
+        _results = results.take(20).toList(growable: false);
+        _hasMore = injectedSearch == null && results.length > 20;
+        _loadMoreError = null;
+        if (_activeFilterCount == 0) _filterOptions = results;
         _loading = false;
       });
       unawaited(_rememberQuery(query));
@@ -418,10 +458,51 @@ class _SearchPageState extends State<SearchPage> {
     }
   }
 
+  Future<void> _loadMore() async {
+    if (_loadingMore || !_hasMore || widget.search != null) return;
+    final revision = _revision;
+    setState(() {
+      _loadingMore = true;
+      _loadMoreError = null;
+    });
+    try {
+      final next = await _repository.searchExamsAsModels(
+        query: _query,
+        category: _categoryFilter,
+        year: _yearFilter,
+        board: _boardFilter,
+        sourceType: _sourceFilter,
+        disciplina: _topicFilter,
+        institution: _institutionFilter,
+        instance: _instanceFilter,
+        author: _authorFilter,
+        limit: 21,
+        offset: _results.length,
+      );
+      if (!mounted || revision != _revision) return;
+      setState(() {
+        _results = [..._results, ...next.take(20)];
+        if (_activeFilterCount == 0) {
+          _filterOptions = [..._filterOptions, ...next.take(20)];
+        }
+        _hasMore = next.length > 20;
+        _loadingMore = false;
+      });
+    } catch (error, stackTrace) {
+      debugPrint('[SEARCH] próxima página falhou: ${error.runtimeType}');
+      debugPrint('[SEARCH] stack: $stackTrace');
+      if (!mounted || revision != _revision) return;
+      setState(() {
+        _loadingMore = false;
+        _loadMoreError = 'Não foi possível carregar mais provas.';
+      });
+    }
+  }
+
   Future<void> _openFilters() async {
     final filters = await showExamSearchFilters(
       context: context,
-      exams: _results,
+      exams: _filterOptions.isEmpty ? _results : _filterOptions,
       initial: ExamSearchFilters(
         year: _yearFilter,
         category: _categoryFilter,
@@ -444,6 +525,11 @@ class _SearchPageState extends State<SearchPage> {
       _topicFilter = filters.topic;
       _authorFilter = filters.author;
     });
+    if (_query.isNotEmpty) {
+      final revision = ++_revision;
+      setState(() => _loading = true);
+      unawaited(_run(_query, revision));
+    }
   }
 
   Future<void> _openSource(ExamSourceDirectoryEntry source) async {
@@ -553,7 +639,9 @@ class _SearchPageState extends State<SearchPage> {
       LayoutBuilder(
         builder: (context, constraints) {
           final spacing = 10.0;
-          final itemWidth = (constraints.maxWidth - spacing) / 2;
+          final columns = constraints.maxWidth < 440 ? 1 : 2;
+          final itemWidth =
+              (constraints.maxWidth - spacing * (columns - 1)) / columns;
           return Wrap(
             spacing: spacing,
             runSpacing: spacing,
@@ -600,7 +688,7 @@ class _SearchPageState extends State<SearchPage> {
             ),
             const SizedBox(height: 12),
             Text(
-              'Nenhum resultado no catálogo.',
+              'Nenhuma prova encontrada.',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleLarge,
             ),
@@ -655,9 +743,31 @@ class _SearchPageState extends State<SearchPage> {
     super.dispose();
   }
 
+  void _openCommunities() {
+    final client = Supabase.instance.client;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CommunitiesPage(
+          store: SupabaseCommunityRepository(client: client),
+          isSignedIn: client.auth.currentUser != null,
+          onSignIn: widget.onSignIn ?? () {},
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Explorar')),
+    appBar: AppBar(
+      title: const BrandLockup(compact: true),
+      actions: [
+        IconButton(
+          tooltip: 'Comunidades',
+          onPressed: _openCommunities,
+          icon: const Icon(Icons.groups_rounded),
+        ),
+      ],
+    ),
     body: Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 840),
@@ -683,6 +793,27 @@ class _SearchPageState extends State<SearchPage> {
                 onSubmitted: _submitSearch,
                 textInputAction: TextInputAction.search,
                 maxLength: 120,
+                buildCounter:
+                    (
+                      context, {
+                      required currentLength,
+                      required isFocused,
+                      required maxLength,
+                    }) {
+                      if (!isFocused || maxLength == null) return null;
+                      final remaining = maxLength - currentLength;
+                      if (remaining > 15) return null;
+                      final message = remaining == 0
+                          ? 'Você chegou ao limite de $maxLength caracteres.'
+                          : 'Você pode digitar mais $remaining '
+                                '${remaining == 1 ? 'caractere' : 'caracteres'}.';
+                      return Text(
+                        message,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      );
+                    },
                 decoration: InputDecoration(
                   hintText: 'Tema, prova, banca ou fonte',
                   prefixIcon: const Icon(Icons.search_rounded),
@@ -733,7 +864,7 @@ class _SearchPageState extends State<SearchPage> {
                           child: Tooltip(
                             message: 'Tentar novamente',
                             child: OutlinedButton.icon(
-                              onPressed: () => _change(_query),
+                              onPressed: () => _submitSearch(_query),
                               icon: const Icon(Icons.refresh_rounded),
                               label: const Text('Tentar novamente'),
                             ),
@@ -764,7 +895,12 @@ class _SearchPageState extends State<SearchPage> {
                     )
                   : ListView.separated(
                       key: PageStorageKey<int>(_revision),
-                      itemCount: _filteredResults.length + 1,
+                      itemCount:
+                          _filteredResults.length +
+                          1 +
+                          (_hasMore || _loadingMore || _loadMoreError != null
+                              ? 1
+                              : 0),
                       separatorBuilder: (_, _) => const SizedBox(height: 8),
                       itemBuilder: (_, index) {
                         if (index == 0) {
@@ -774,7 +910,9 @@ class _SearchPageState extends State<SearchPage> {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    _filteredResults.length == 1
+                                    _hasMore
+                                        ? '${_filteredResults.length}+ resultados'
+                                        : _filteredResults.length == 1
                                         ? '1 resultado'
                                         : '${_filteredResults.length} resultados',
                                     style: Theme.of(context)
@@ -796,6 +934,36 @@ class _SearchPageState extends State<SearchPage> {
                           );
                         }
 
+                        if (index > _filteredResults.length) {
+                          if (_loadingMore) {
+                            return const Padding(
+                              padding: EdgeInsets.all(20),
+                              child: Center(child: CircularProgressIndicator()),
+                            );
+                          }
+                          return Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                children: [
+                                  if (_loadMoreError != null) ...[
+                                    Text(_loadMoreError!),
+                                    const SizedBox(height: 8),
+                                  ],
+                                  OutlinedButton.icon(
+                                    onPressed: _loadMore,
+                                    icon: const Icon(Icons.expand_more_rounded),
+                                    label: Text(
+                                      _loadMoreError == null
+                                          ? 'Mostrar mais provas'
+                                          : 'Tentar novamente',
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }
                         final exam = _filteredResults[index - 1];
                         return ExamListTile(
                           exam: exam,
@@ -898,12 +1066,14 @@ class _FilterDropdown extends StatelessWidget {
     required this.value,
     required this.options,
     required this.onChanged,
+    this.optionLabels = const {},
   });
 
   final String label;
   final String? value;
   final List<String> options;
   final ValueChanged<String?> onChanged;
+  final Map<String, String> optionLabels;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -914,7 +1084,10 @@ class _FilterDropdown extends StatelessWidget {
       items: [
         const DropdownMenuItem(value: '', child: Text('Todos')),
         for (final option in options)
-          DropdownMenuItem(value: option, child: Text(option)),
+          DropdownMenuItem(
+            value: option,
+            child: Text(optionLabels[option] ?? option),
+          ),
       ],
       onChanged: (selected) =>
           onChanged(selected == null || selected.isEmpty ? null : selected),
@@ -924,9 +1097,10 @@ class _FilterDropdown extends StatelessWidget {
 
 Future<void> openGlobalSearch(
   BuildContext context,
-  ValueChanged<Exam> onOpen,
-) => Navigator.of(context).push(
+  ValueChanged<Exam> onOpen, {
+  VoidCallback? onSignIn,
+}) => Navigator.of(context).push(
   MaterialPageRoute<void>(
-    builder: (_) => SearchPage(search: ExamRepository().search, onOpen: onOpen),
+    builder: (_) => SearchPage(onOpen: onOpen, onSignIn: onSignIn),
   ),
 );

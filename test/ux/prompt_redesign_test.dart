@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prova_social/core/backend/search_repository.dart';
 import 'package:prova_social/core/theme/app_theme.dart';
 import 'package:prova_social/core/widgets/source_badge.dart';
 import 'package:prova_social/domain/models/exam.dart';
@@ -8,6 +9,39 @@ import 'package:prova_social/features/publish/publish_page.dart';
 import 'package:prova_social/features/result/result_page.dart';
 import 'package:prova_social/features/search/search_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _FakeSearchRepository implements SearchRepository {
+  _FakeSearchRepository(this._exams);
+
+  final List<Exam> _exams;
+
+  @override
+  Future<List<Exam>> searchExamsAsModels({
+    required String query,
+    String? category,
+    int? year,
+    String? board,
+    String? sourceType,
+    String? disciplina,
+    String? institution,
+    String? instance,
+    String? author,
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    if (query.isEmpty) return _exams;
+    return _exams
+        .where(
+          (exam) =>
+              exam.title.toLowerCase().contains(query.toLowerCase()) ||
+              exam.category.toLowerCase().contains(query.toLowerCase()) ||
+              exam.questions.any(
+                (q) => q.topic.toLowerCase().contains(query.toLowerCase()),
+              ),
+        )
+        .toList();
+  }
+}
 
 Exam _exam({int attempts = 12}) => Exam(
   id: 'real-result',
@@ -38,7 +72,10 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.dark,
-        home: SearchPage(search: (_) async => [_exam()], onOpen: (_) {}),
+        home: SearchPage(
+          onOpen: (_) {},
+          repository: _FakeSearchRepository([_exam()]),
+        ),
       ),
     );
     expect(find.text('O que você quer estudar?'), findsOneWidget);
@@ -74,7 +111,10 @@ void main() {
             devicePixelRatio: 1,
             textScaler: TextScaler.linear(2.0),
           ),
-          child: SearchPage(search: (_) async => [], onOpen: (_) {}),
+          child: SearchPage(
+            onOpen: (_) {},
+            repository: _FakeSearchRepository([]),
+          ),
         ),
       ),
     );
@@ -115,7 +155,7 @@ void main() {
             size: Size(320, 800),
             textScaler: TextScaler.linear(2.0),
           ),
-          child: ExamDetails(exam: _exam(), onSave: () {}),
+          child: ExamDetails(exam: _exam(), onSave: () async => true),
         ),
       ),
     );
@@ -167,8 +207,34 @@ void main() {
     );
 
     final pdf = tester.getTopLeft(find.text('Importar PDF'));
-    final json = tester.getTopLeft(find.text('Importar JSON'));
+    final json = tester.getTopLeft(
+      find.text('Importar arquivo do Prova Social'),
+    );
     expect(json.dy, greaterThan(pdf.dy));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Publish privacy note comes before the options', (tester) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(theme: AppTheme.dark, home: const PublishPage()),
+    );
+    await tester.pumpAndSettle();
+
+    final privacy = find.text(
+      'Seus rascunhos ficam privados. Você escolhe o que '
+      'compartilhar depois da revisão.',
+    );
+    expect(privacy, findsOneWidget);
+    expect(find.text('Importar PDF'), findsOneWidget);
+    expect(
+      tester.getTopLeft(privacy).dy,
+      lessThan(tester.getTopLeft(find.text('Importar PDF')).dy),
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -185,7 +251,9 @@ void main() {
     );
 
     final pdf = tester.getTopLeft(find.text('Importar PDF'));
-    final json = tester.getTopLeft(find.text('Importar JSON'));
+    final json = tester.getTopLeft(
+      find.text('Importar arquivo do Prova Social'),
+    );
     expect((json.dy - pdf.dy).abs(), lessThan(40));
     expect(json.dx, greaterThan(pdf.dx));
     expect(tester.takeException(), isNull);

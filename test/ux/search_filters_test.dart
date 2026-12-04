@@ -1,10 +1,68 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prova_social/core/backend/search_repository.dart';
 import 'package:prova_social/core/theme/app_theme.dart';
 import 'package:prova_social/core/widgets/exam_list_tile.dart';
 import 'package:prova_social/domain/models/exam.dart';
 import 'package:prova_social/features/search/search_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _FakeSearchRepository implements SearchRepository {
+  _FakeSearchRepository(this._exams);
+
+  final List<Exam> _exams;
+
+  @override
+  Future<List<Exam>> searchExamsAsModels({
+    required String query,
+    String? category,
+    int? year,
+    String? board,
+    String? sourceType,
+    String? disciplina,
+    String? institution,
+    String? instance,
+    String? author,
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    // Return all exams; SearchPage applies ExamSearchFilters after
+    return _exams;
+  }
+}
+
+class _FakeSearchRepositoryWithCallback extends _FakeSearchRepository {
+  _FakeSearchRepositoryWithCallback(super.exams, {required this.onSearch});
+
+  final void Function(String) onSearch;
+
+  @override
+  Future<List<Exam>> searchExamsAsModels({
+    required String query,
+    String? category,
+    int? year,
+    String? board,
+    String? sourceType,
+    String? disciplina,
+    String? institution,
+    String? instance,
+    String? author,
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    onSearch(query);
+    return super.searchExamsAsModels(
+      query: query,
+      category: category,
+      year: year,
+      board: board,
+      sourceType: sourceType,
+      disciplina: disciplina,
+      limit: limit,
+      offset: offset,
+    );
+  }
+}
 
 Exam sampleExam({
   required String id,
@@ -16,6 +74,7 @@ Exam sampleExam({
   String? board,
   String? institution,
   String? instance,
+  ExamSourceType sourceType = ExamSourceType.unverified,
 }) => Exam(
   id: id,
   title: 'Prova $id',
@@ -27,6 +86,7 @@ Exam sampleExam({
   board: board,
   institution: institution,
   instance: instance,
+  sourceType: sourceType,
   durationMinutes: 60,
   attempts: 0,
   questions: [
@@ -46,6 +106,7 @@ void main() {
       board: 'VUNESP',
       institution: 'Polícia Militar de São Paulo',
       instance: 'Prova objetiva — Parte I',
+      sourceType: ExamSourceType.official,
     ),
     sampleExam(
       id: 'two',
@@ -57,13 +118,15 @@ void main() {
       board: 'CEBRASPE',
       institution: 'Agência Nacional de Mineração',
       instance: 'Prova discursiva',
+      sourceType: ExamSourceType.community,
     ),
   ];
 
-  test('applies year, category, source, topic and author filters', () {
+  test('applies year, category, provenance, topic and author filters', () {
     expect(ExamSearchFilters(year: 2024).apply(exams), [exams.first]);
     expect(ExamSearchFilters(category: 'Fiscal').apply(exams), [exams.last]);
-    expect(ExamSearchFilters(source: 'VUNESP').apply(exams), [exams.first]);
+    expect(ExamSearchFilters(source: 'official').apply(exams), [exams.first]);
+    expect(ExamSearchFilters(source: 'community').apply(exams), [exams.last]);
     expect(ExamSearchFilters(board: 'CEBRASPE').apply(exams), [exams.last]);
     expect(
       ExamSearchFilters(institution: 'Polícia Militar de São Paulo')
@@ -81,7 +144,7 @@ void main() {
       ExamSearchFilters(
         year: 2024,
         category: 'Polícia',
-        source: 'VUNESP',
+        source: 'official',
         topic: 'Direito Constitucional',
         author: 'Ana',
       ).apply(exams),
@@ -99,7 +162,10 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: SearchPage(search: (_) async => exams, onOpen: (_) {}),
+        home: SearchPage(
+          onOpen: (_) {},
+          repository: _FakeSearchRepository(exams),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -128,11 +194,11 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: SearchPage(
-          search: (query) async {
-            searchedQuery = query;
-            return exams;
-          },
           onOpen: (_) {},
+          repository: _FakeSearchRepositoryWithCallback(
+            exams,
+            onSearch: (query) => searchedQuery = query,
+          ),
         ),
       ),
     );
@@ -167,11 +233,11 @@ void main() {
             textScaler: TextScaler.linear(2.0),
           ),
           child: SearchPage(
-            search: (query) async {
-              searchedQuery = query;
-              return exams;
-            },
             onOpen: (exam) => opened = exam,
+            repository: _FakeSearchRepositoryWithCallback(
+              exams,
+              onSearch: (query) => searchedQuery = query,
+            ),
           ),
         ),
       ),
@@ -224,12 +290,15 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(
       MaterialApp(
-        home: SearchPage(search: (_) async => exams, onOpen: (_) {}),
+        home: SearchPage(
+          onOpen: (_) {},
+          repository: _FakeSearchRepository(exams),
+        ),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Explorar'), findsOneWidget);
+    expect(find.text('Explorar'), findsNothing);
     expect(find.text('Sugestões para começar'), findsOneWidget);
     expect(
       find.text('Escolha um tema ou uma fonte para pesquisar.'),
@@ -237,7 +306,7 @@ void main() {
     );
     expect(find.textContaining('sem conta'), findsNothing);
     expect(find.text('Nenhuma prova combina com esses filtros.'), findsNothing);
-    expect(find.text('Nenhum resultado no catálogo.'), findsNothing);
+    expect(find.text('Nenhuma prova encontrada.'), findsNothing);
   });
 
   testWidgets('search clear action resets to its initial state', (
@@ -246,7 +315,10 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(
       MaterialApp(
-        home: SearchPage(search: (_) async => exams, onOpen: (_) {}),
+        home: SearchPage(
+          onOpen: (_) {},
+          repository: _FakeSearchRepository(exams),
+        ),
       ),
     );
     await tester.enterText(find.byType(TextField).first, 'concurso');
@@ -271,7 +343,10 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(
       MaterialApp(
-        home: SearchPage(search: (_) async => exams, onOpen: (_) {}),
+        home: SearchPage(
+          onOpen: (_) {},
+          repository: _FakeSearchRepository(exams),
+        ),
       ),
     );
     await tester.enterText(find.byType(TextField).first, 'concurso');
@@ -299,7 +374,7 @@ void main() {
     await tester.tap(find.text('Aplicar filtros'));
     await tester.pumpAndSettle();
     expect(find.text('Nenhuma prova combina com os filtros'), findsOneWidget);
-    expect(find.text('Nenhum resultado no catálogo.'), findsNothing);
+    expect(find.text('Nenhuma prova encontrada.'), findsNothing);
   });
 
   testWidgets('shared filter picker applies real catalog options', (
@@ -316,7 +391,7 @@ void main() {
                   context: context,
                   exams: exams,
                   initial: const ExamSearchFilters(),
-                  title: 'Filtrar provas carregadas',
+                  title: 'Filtrar provas',
                 );
               },
               child: const Text('Abrir filtros'),
@@ -328,7 +403,7 @@ void main() {
 
     await tester.tap(find.text('Abrir filtros'));
     await tester.pumpAndSettle();
-    expect(find.text('Filtrar provas carregadas'), findsOneWidget);
+    expect(find.text('Filtrar provas'), findsOneWidget);
 
     final yearDropdown = find.byType(DropdownButtonFormField<String>).first;
     await tester.tap(yearDropdown);
@@ -375,7 +450,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Prova one'), findsOneWidget);
-    expect(find.text('Não verificada'), findsOneWidget);
+    expect(find.text('Oficial'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

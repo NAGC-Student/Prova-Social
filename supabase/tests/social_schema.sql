@@ -16,7 +16,10 @@ declare
     'profile_follows',
     'question_comments',
     'comment_votes',
-    'content_files'
+    'content_files',
+    'communities',
+    'community_members',
+    'community_candidates'
   ];
 begin
   if not exists (
@@ -95,6 +98,33 @@ begin
   ) then
     raise exception 'pacotes sem vínculo e chave prontos validados';
   end if;
+
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'exams'
+      and column_name = 'search_vector' and is_generated = 'ALWAYS'
+  ) or not exists (
+    select 1 from pg_indexes
+    where schemaname = 'public' and tablename = 'exams'
+      and indexname = 'exams_search_vector_idx' and indexdef ilike '%using gin%'
+  ) or not has_function_privilege(
+    'anon',
+    'public.search_exams(text,text,integer,text,text,text,text,text,text,integer,integer)',
+    'EXECUTE'
+  ) then
+    raise exception 'busca pública indexada ou RPC ausente';
+  end if;
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'communities'
+      and column_name = 'last_activity_at'
+  ) or not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'community_candidates'
+      and column_name = 'intent_signals'
+  ) then
+    raise exception 'schema de comunidades incompatível com o app';
+  end if;
   if not has_function_privilege('anon', 'internal.is_public_question(uuid)', 'EXECUTE')
      or not exists (
        select 1 from pg_policies
@@ -145,6 +175,23 @@ begin
      ) then
     raise exception 'votos individuais não estão limitados ao eleitor autenticado';
   end if;
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'media_assets'
+      and column_name in ('author_name', 'license', 'source_url')
+  ) or exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'media_assets'
+      and column_name in ('author_name', 'license', 'source_url')
+    group by column_name having count(*) <> 1
+  ) then
+    raise exception 'direitos de mídia (autoria/licença/URL) ausentes';
+  end if;
+  if not has_column_privilege(
+    'authenticated', 'public.media_assets', 'license', 'INSERT'
+  ) then
+    raise exception 'cliente não pode registrar a licença da mídia';
+  end if;
 end
 $$;
 
@@ -186,7 +233,17 @@ begin
       ('comment_votes', 'comment_votes_owner_read'),
       ('comment_votes', 'comment_votes_owner_insert'),
       ('content_files', 'content_files_read'),
-      ('content_files', 'content_files_owner_insert')
+      ('content_files', 'content_files_owner_insert'),
+      ('communities', 'communities_public_read'),
+      ('communities', 'communities_owner_insert'),
+      ('communities', 'communities_owner_update'),
+      ('communities', 'communities_owner_delete'),
+      ('community_members', 'community_members_public_read'),
+      ('community_members', 'community_members_owner_insert'),
+      ('community_members', 'community_members_owner_delete'),
+      ('community_candidates', 'community_candidates_read'),
+      ('community_candidates', 'community_candidates_owner_insert'),
+      ('community_candidates', 'community_candidates_owner_delete')
     ) as expected(tbl, pol)
   loop
     if not exists (
@@ -450,6 +507,48 @@ $$;
 
 -- Author B cannot act on A's rows.
 reset role;
+
+-- A busca retorna somente provas públicas e aplica os filtros no servidor.
+insert into auth.users (id, raw_user_meta_data)
+values (
+  '10101010-1010-4010-8010-101010101010',
+  '{"display_name":"Estudante QA"}'::jsonb
+)
+on conflict (id) do nothing;
+insert into public.exams (
+  id, author_id, title, description, category, source_name, source_type,
+  year, duration_minutes, status, is_public, board, institution, instance
+) values (
+  '20202020-2020-4020-8020-202020202020',
+  '10101010-1010-4010-8010-101010101010',
+  'Caderno de raciocínio', 'Questões de estudo', 'Matemática', 'Instituto QA',
+  'official', 2025, 90, 'published', true, 'VUNESP', 'Instituto QA', 'Caderno A'
+);
+insert into public.questions (id, exam_id, position, topic, statement, options)
+values (
+  '30303030-3030-4030-8030-303030303030',
+  '20202020-2020-4020-8020-202020202020', 1, 'Matemática',
+  'Calcule o polinomio da função apresentada.', '["A","B"]'::jsonb
+);
+set role anon;
+select set_config('request.jwt.claim.sub', '', false);
+do $$
+declare v_count integer;
+begin
+  select count(*) into v_count from public.search_exams(
+    'polinomio', p_category => 'Matemática', p_year => 2025,
+    p_board => 'VUNESP', p_source_type => 'official',
+    p_disciplina => 'Matemática', p_institution => 'Instituto QA',
+    p_instance => 'Caderno A', p_author => 'Estudante QA'
+  );
+  if v_count <> 1 then raise exception 'busca pública não aplicou filtros: %', v_count; end if;
+  select count(*) into v_count from public.search_exams(
+    'polinomio', p_board => 'Banca inexistente'
+  );
+  if v_count <> 0 then raise exception 'busca ignorou filtro de banca'; end if;
+end
+$$;
+reset role;
 set role authenticated;
 select set_config(
   'request.jwt.claim.sub',
@@ -605,6 +704,120 @@ begin
   end;
   if not v_rejected then
     raise exception 'autor ocultou comentário sem moderação';
+  end if;
+end
+$$;
+
+reset role;
+
+-- Communities (ADR-0010): owner creates, member self-joins, non-member cannot
+-- mutate, anonymous reads public communities but cannot write.
+set role authenticated;
+select set_config(
+  'request.jwt.claim.sub',
+  'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+  false
+);
+do $$
+declare
+  v_community_id uuid;
+begin
+  insert into public.communities (owner_id, slug, name, status)
+  values (auth.uid(), 'comunidade-teste', 'Comunidade Teste', 'suggested')
+  returning id into v_community_id;
+  perform set_config('test.community', v_community_id::text, false);
+
+  insert into public.community_members (community_id, user_id, role)
+  values (v_community_id, auth.uid(), 'owner');
+
+  insert into public.community_candidates (entity_type, entity_key, community_id)
+  values ('topic', 'enem', v_community_id);
+
+  if not exists (
+    select 1 from public.communities
+    where id = v_community_id and status = 'suggested'
+  ) then
+    raise exception 'owner não criou comunidade';
+  end if;
+end
+$$;
+
+reset role;
+set role authenticated;
+select set_config(
+  'request.jwt.claim.sub',
+  'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+  false
+);
+do $$
+declare
+  v_rejected boolean;
+begin
+  v_rejected := false;
+  begin
+    update public.communities
+    set name = 'sequestrada'
+    where id = current_setting('test.community')::uuid;
+    if found then
+      raise exception 'RLS aceitou alterar comunidade de outro usuário';
+    end if;
+  exception when insufficient_privilege then
+    v_rejected := true;
+  end;
+  if v_rejected then
+    raise exception 'RLS barrou atualização com erro em vez de filtrar a linha';
+  end if;
+
+  v_rejected := false;
+  begin
+    insert into public.community_candidates (entity_type, entity_key, community_id)
+    values ('banca', 'vunesp', current_setting('test.community')::uuid);
+  exception when insufficient_privilege or check_violation then
+    v_rejected := true;
+  end;
+  if not v_rejected then
+    raise exception 'não-membro cadastrou candidato em comunidade alheia';
+  end if;
+
+  v_rejected := false;
+  begin
+    insert into public.community_members (community_id, user_id, role)
+    values (
+      current_setting('test.community')::uuid,
+      auth.uid(),
+      'owner'
+    );
+  exception when insufficient_privilege or check_violation then
+    v_rejected := true;
+  end;
+  if not v_rejected then
+    raise exception 'não-membro se promoveu a proprietário';
+  end if;
+end
+$$;
+
+reset role;
+set role anon;
+select set_config('request.jwt.claim.sub', '', false);
+do $$
+declare
+  v_rejected boolean;
+begin
+  if not exists (
+    select 1 from public.communities
+    where id = current_setting('test.community')::uuid
+  ) then
+    raise exception 'visitante não lê comunidade pública';
+  end if;
+  v_rejected := false;
+  begin
+    insert into public.communities (owner_id, slug, name)
+    values ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'sem-conta', 'Sem conta');
+  exception when insufficient_privilege then
+    v_rejected := true;
+  end;
+  if not v_rejected then
+    raise exception 'visitante conseguiu criar comunidade';
   end if;
 end
 $$;

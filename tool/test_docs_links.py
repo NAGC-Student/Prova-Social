@@ -16,7 +16,14 @@ from pathlib import Path
 from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parent.parent
-SKIP_DIRS = {".git", ".dart_tool", "build", "node_modules", ".obsidian"}
+SKIP_DIRS = {
+    ".git",
+    ".dart_tool",
+    "build",
+    "node_modules",
+    ".obsidian",
+    ".superpowers",
+}
 HISTORICAL_BANNER = "Documento histórico — congelado em 2026-11-07."
 AGENTS = ROOT / "AGENTS.md"
 HISTORICO = ROOT / "docs" / "historico"

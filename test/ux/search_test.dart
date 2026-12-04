@@ -6,10 +6,44 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:prova_social/core/backend/search_repository.dart';
 import 'package:prova_social/core/backend/exam_repository.dart';
 import 'package:prova_social/domain/models/exam.dart';
 import 'package:prova_social/features/search/exam_source_directory.dart';
 import 'package:prova_social/features/search/search_page.dart';
+
+class _FakeSearchRepository implements SearchRepository {
+  _FakeSearchRepository(this._exams);
+
+  final List<Exam> _exams;
+
+  @override
+  Future<List<Exam>> searchExamsAsModels({
+    required String query,
+    String? category,
+    int? year,
+    String? board,
+    String? sourceType,
+    String? disciplina,
+    String? institution,
+    String? instance,
+    String? author,
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    if (query.isEmpty) return _exams;
+    return _exams
+        .where(
+          (exam) =>
+              exam.title.toLowerCase().contains(query.toLowerCase()) ||
+              exam.category.toLowerCase().contains(query.toLowerCase()) ||
+              exam.questions.any(
+                (q) => q.topic.toLowerCase().contains(query.toLowerCase()),
+              ),
+        )
+        .toList();
+  }
+}
 
 Map<String, dynamic> row(String title) => {
   'id': 'exam-id',
@@ -114,8 +148,8 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: SearchPage(
-            search: (_) async => [],
             onOpen: (_) {},
+            repository: _FakeSearchRepository([]),
             openExternalSearch: (uri) async {
               openedUri = uri;
               return true;
@@ -131,7 +165,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
       await tester.pump();
 
-      expect(find.text('Nenhum resultado no catálogo.'), findsOneWidget);
+      expect(find.text('Nenhuma prova encontrada.'), findsOneWidget);
       expect(find.text('Cebraspe'), findsOneWidget);
       expect(
         find.textContaining('Confira a origem e a licença'),
@@ -157,8 +191,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: SearchPage(
-          search: (_) async => [],
           onOpen: (_) {},
+          repository: _FakeSearchRepository([]),
           openExternalSearch: (_) async => throw StateError('unavailable'),
         ),
       ),
@@ -211,7 +245,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
       requests['vazio']!.complete([]);
       await tester.pump();
-      expect(find.text('Nenhum resultado no catálogo.'), findsOneWidget);
+      expect(find.text('Nenhuma prova encontrada.'), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'erro');
       await tester.pump(const Duration(milliseconds: 350));
       requests['erro']!.completeError(Exception('offline'));
@@ -235,7 +269,10 @@ void main() {
               size: Size(width, 800),
               textScaler: const TextScaler.linear(1.5),
             ),
-            child: SearchPage(search: (_) async => [], onOpen: (_) {}),
+            child: SearchPage(
+              onOpen: (_) {},
+              repository: _FakeSearchRepository([]),
+            ),
           ),
         ),
       );

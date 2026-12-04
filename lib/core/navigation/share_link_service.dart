@@ -1,8 +1,8 @@
 class ShareLinkDestination {
-  const ShareLinkDestination({required this.examId, this.questionId});
+  const ShareLinkDestination({required this.examId, this.questionStableId});
 
   final String examId;
-  final String? questionId;
+  final String? questionStableId;
 }
 
 class ShareLinkService {
@@ -10,8 +10,8 @@ class ShareLinkService {
 
   static Uri exam(String examId) => Uri.https(host, '/provas/$examId');
 
-  static Uri question(String examId, String questionId) =>
-      Uri.https(host, '/provas/$examId/questoes/$questionId');
+  static Uri question(String examId, String questionStableId) =>
+      Uri.https(host, '/provas/$examId/questao/$questionStableId');
 
   static ShareLinkDestination? parse(String? route) {
     if (route == null || route.isEmpty) return null;
@@ -23,9 +23,12 @@ class ShareLinkService {
     if (!_isUuid(examId)) return null;
     if (segments.length == 2) return ShareLinkDestination(examId: examId);
     if (segments.length == 4 &&
-        segments[2] == 'questoes' &&
-        _isUuid(segments[3])) {
-      return ShareLinkDestination(examId: examId, questionId: segments[3]);
+        segments[2] == 'questao' &&
+        _isValidStableId(segments[3])) {
+      return ShareLinkDestination(
+        examId: examId,
+        questionStableId: segments[3],
+      );
     }
     return null;
   }
@@ -33,4 +36,10 @@ class ShareLinkService {
   static bool _isUuid(String value) => RegExp(
     r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$',
   ).hasMatch(value);
+
+  static bool _isValidStableId(String value) {
+    // UUIDs não são stable_ids válidos; stable_id segue slug lowercase
+    if (_isUuid(value)) return false;
+    return RegExp(r'^[a-z0-9]+(?:-[a-z0-9]+)*$').hasMatch(value);
+  }
 }

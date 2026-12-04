@@ -12,6 +12,26 @@ atualizado: 2026-11-04
 
 # Catálogo, busca, feed, biblioteca e perfil
 
+## Revalidação 2026-12-04 — busca e acesso contextual
+
+O retrato acima é histórico. Nesta revalidação, a tela usa `SupabaseSearchRepository`
+e RPC `public.search_exams`, com índice GIN sobre `exams.search_vector`, busca
+por título/metadados/questões, filtros combinados no servidor e paginação por
+offset em lotes de 20. A consulta retorna somente provas publicadas e públicas;
+`scripts/local_db_test.sh` aplica a migration localmente.
+
+Os filtros incluem ano, categoria, banca, procedência, assunto, instituição,
+etapa/caderno e autor. “Procedência” compara `source_type` (oficial,
+comunidade ou não verificada); não confunde mais esse campo com o nome de quem
+enviou a prova. As opções vêm dos resultados já carregados para a busca atual.
+O botão “Mostrar mais provas” alcança resultados além da primeira página.
+
+Busca aberta pela Home e pela barra desktop recebe a ação contextual de login,
+para a tela de comunidades não ficar com um callback vazio para visitantes.
+Não houve consulta ao Supabase remoto, teste manual em aparelho ou medição de
+desempenho sobre catálogo de produção. O uso de offset pode ficar mais caro em
+catálogos muito grandes e deve ser reavaliado com volume real.
+
 ## Resumo
 
 A área cobre o ciclo de descoberta: home com saudação, busca, continuação local e

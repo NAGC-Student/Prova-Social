@@ -1,8 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../widgets/brand.dart';
 import 'github_release_service.dart';
 
 class UpdateGate extends StatefulWidget {
@@ -20,7 +22,16 @@ class UpdateGate extends StatefulWidget {
 }
 
 class _UpdateGateState extends State<UpdateGate> {
+  static const _firstFrameDelay = Duration(milliseconds: 1500);
+
   bool checked = false;
+  Timer? _delayTimer;
+
+  @override
+  void dispose() {
+    _delayTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   void didChangeDependencies() {
@@ -29,47 +40,69 @@ class _UpdateGateState extends State<UpdateGate> {
         !kIsWeb &&
         defaultTargetPlatform == TargetPlatform.android) {
       checked = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scheduleCheck());
     }
   }
 
-  Future<void> _check() async {
+  Future<void> _scheduleCheck() async {
     try {
-      final release = await widget.releaseService.findUpdate();
-      if (release == null || !mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          icon: const BrandMark(size: 52),
-          title: const Text('Atualização disponível'),
-          content: Text(
-            'A versão ${release.version} do Prova Social já pode ser instalada. '
-            'A atualização será baixada diretamente do GitHub.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Agora não'),
-            ),
-            FilledButton.icon(
-              onPressed: () async {
-                Navigator.pop(context);
-                await launchUrl(
-                  release.downloadUrl,
-                  mode: LaunchMode.externalApplication,
-                );
-              },
-              icon: const Icon(Icons.download_rounded),
-              label: const Text('Baixar atualização'),
-            ),
-          ],
-        ),
-      );
+      final preferences = await SharedPreferences.getInstance();
+      if (!mounted || preferences.getBool('onboarding_complete') != true) {
+        return;
+      }
+      // Não competir com a primeira pintura nem com o onboarding.
+      _delayTimer = Timer(_firstFrameDelay, _findUpdate);
     } catch (error, stackTrace) {
       debugPrint('[UPDATE_CHECK] ignorada: ${error.runtimeType}');
       debugPrint('[UPDATE_CHECK] stack: $stackTrace');
       // Atualizações nunca devem impedir a abertura do aplicativo.
     }
+  }
+
+  Future<void> _findUpdate() async {
+    try {
+      final release = await widget.releaseService.findUpdate();
+      if (release == null || !mounted) return;
+      _showBanner(release);
+    } catch (error, stackTrace) {
+      debugPrint('[UPDATE_CHECK] ignorada: ${error.runtimeType}');
+      debugPrint('[UPDATE_CHECK] stack: $stackTrace');
+      // Atualizações nunca devem impedir a abertura do aplicativo.
+    }
+  }
+
+  void _showBanner(ReleaseInfo release) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    messenger.showMaterialBanner(
+      MaterialBanner(
+        content: Text(
+          'A versão ${release.version} do Prova Social já pode ser instalada.',
+        ),
+        leading: const Icon(Icons.download_rounded),
+        actions: [
+          TextButton(
+            onPressed: messenger.hideCurrentMaterialBanner,
+            child: const Text('Agora não'),
+          ),
+          TextButton(
+            onPressed: () async {
+              messenger.hideCurrentMaterialBanner();
+              try {
+                await launchUrl(
+                  release.downloadUrl,
+                  mode: LaunchMode.externalApplication,
+                );
+              } catch (error, stackTrace) {
+                debugPrint('[UPDATE_DOWNLOAD] ignorada: ${error.runtimeType}');
+                debugPrint('[UPDATE_DOWNLOAD] stack: $stackTrace');
+              }
+            },
+            child: const Text('Baixar'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
