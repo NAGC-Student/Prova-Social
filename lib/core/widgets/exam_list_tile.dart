@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import 'package:prova_social/core/theme/app_theme.dart';
-import 'package:prova_social/core/widgets/brand.dart';
 import 'package:prova_social/core/widgets/source_badge.dart';
 import 'package:prova_social/domain/models/exam.dart';
 
@@ -200,13 +199,18 @@ class _ExamListTileContent extends StatelessWidget {
               child: Image.network(
                 exam.logoUrl!,
                 fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => BrandIcon(
+                errorBuilder: (_, _, _) => Icon(
+                  Icons.menu_book_rounded,
                   size: 20,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
             )
-          : BrandIcon(size: 20, color: theme.colorScheme.onSurfaceVariant),
+          : Icon(
+              Icons.menu_book_rounded,
+              size: 20,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
     );
   }
 
@@ -249,7 +253,13 @@ class _ExamListTileContent extends StatelessWidget {
     final metadata = <Widget>[];
 
     // Procedência
-    metadata.add(SourceBadge(sourceType: exam.sourceType, compact: true));
+    metadata.add(
+      SourceBadge(
+        sourceType: exam.sourceType,
+        sourceName: exam.author,
+        compact: true,
+      ),
+    );
 
     // Questões e duração
     metadata.add(

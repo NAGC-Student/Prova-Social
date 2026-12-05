@@ -14,9 +14,10 @@ atualizado: 2026-12-04
 
 ## Revisão integrada do app e banco — 2026-12-04
 
-- **Marca:** o símbolo é somente o livro aberto. `BrandMark`/`BrandIcon` usam
-  o SVG sem fundo ou moldura; os ícones Android e web foram regenerados com o
-  livro sobre o fundo escuro da marca, sem contorno quadrado adicional.
+- **Marca:** `BrandMark`/`BrandIcon` usam o desenho completo aprovado: livro
+  aberto em camadas, traços inferiores e uma única moldura verde arredondada.
+  A apresentação não acrescenta uma segunda moldura. Ícones Android e web
+  foram regenerados a partir da mesma arte.
 - **Busca:** `search_exams` e o índice GIN cobrem título, metadados e texto das
   questões. Banca, ano, categoria, procedência, assunto, instituição, etapa e
   autor são filtros do servidor; resultados seguem por páginas de 20. A

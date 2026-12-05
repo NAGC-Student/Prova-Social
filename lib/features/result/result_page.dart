@@ -876,7 +876,7 @@ class _ExamInfoCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SourceBadge(sourceType: exam.sourceType),
+            SourceBadge(sourceType: exam.sourceType, sourceName: exam.author),
             const SizedBox(height: 8),
             Text(
               [
@@ -885,7 +885,6 @@ class _ExamInfoCard extends StatelessWidget {
                   'Instituição: $institution',
                 ?exam.instance,
                 if (exam.year case final year?) '$year',
-                exam.author,
               ].join(' · '),
               style: TextStyle(
                 color: scheme.onSurfaceVariant,

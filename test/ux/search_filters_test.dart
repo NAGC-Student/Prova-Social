@@ -450,7 +450,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Prova one'), findsOneWidget);
-    expect(find.text('Oficial'), findsOneWidget);
+    expect(find.text('Oficial · VUNESP'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

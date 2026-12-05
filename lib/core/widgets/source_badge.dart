@@ -6,11 +6,13 @@ import '../theme/app_theme.dart';
 class SourceBadge extends StatelessWidget {
   const SourceBadge({
     required this.sourceType,
+    this.sourceName,
     this.compact = false,
     super.key,
   });
 
   final ExamSourceType sourceType;
+  final String? sourceName;
   final bool compact;
 
   @override
@@ -35,8 +37,19 @@ class SourceBadge extends StatelessWidget {
     final color = sourceType == ExamSourceType.official
         ? colors.primary
         : colors.onSurfaceVariant;
+    final normalizedSource = sourceName?.trim();
+    final hasSourceName =
+        normalizedSource != null && normalizedSource.isNotEmpty;
+    final sourceLabel = normalizedSource == null || normalizedSource.isEmpty
+        ? 'Fonte não informada'
+        : 'Fonte: $normalizedSource';
+    final visibleLabel = compact && hasSourceName
+        ? '$shortLabel · $normalizedSource'
+        : compact
+        ? shortLabel
+        : label;
     return Tooltip(
-      message: label,
+      message: '$label · $sourceLabel',
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: sourceType == ExamSourceType.official
@@ -49,24 +62,44 @@ class SourceBadge extends StatelessWidget {
             horizontal: compact ? 6 : 8,
             vertical: compact ? 3 : 5,
           ),
-          child: Row(
+          child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, size: 13, color: color),
-              const SizedBox(width: 5),
-              Flexible(
-                child: Text(
-                  compact ? shortLabel : label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  softWrap: false,
-                  style: TextStyle(
-                    fontSize: AppTypography.caption,
-                    fontWeight: FontWeight.w700,
-                    color: color,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 13, color: color),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(
+                      visibleLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      softWrap: false,
+                      style: TextStyle(
+                        fontSize: AppTypography.caption,
+                        fontWeight: FontWeight.w700,
+                        color: color,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (!compact && hasSourceName)
+                Padding(
+                  padding: const EdgeInsets.only(left: 18, top: 2),
+                  child: Text(
+                    sourceLabel,
+                    maxLines: compact ? 1 : 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: AppTypography.micro,
+                      fontWeight: FontWeight.w500,
+                      color: colors.onSurfaceVariant,
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         ),

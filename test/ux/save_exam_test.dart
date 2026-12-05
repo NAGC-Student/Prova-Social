@@ -411,7 +411,7 @@ void main() {
 
       expect(find.text('Sobre'), findsOneWidget);
       expect(find.text('Enviado por Ana.'), findsOneWidget);
-      expect(find.text('Banca Oficial'), findsOneWidget);
+      expect(find.text('Fonte: Banca Oficial'), findsOneWidget);
       expect(find.text('Origem'), findsOneWidget);
     });
 

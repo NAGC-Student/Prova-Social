@@ -32,6 +32,16 @@ Não houve consulta ao Supabase remoto, teste manual em aparelho ou medição de
 desempenho sobre catálogo de produção. O uso de offset pode ficar mais caro em
 catálogos muito grandes e deve ser reavaliado com volume real.
 
+## Revalidação 2026-12-04 — procedência visível
+
+O nome da fonte agora aparece junto ao estado de procedência em linhas de prova,
+detalhes, Focus Mode, revisão, resultado e compartilhamento. `Exam.author` é
+preenchido pelo campo `source_name`; a pessoa que publicou fica separada em
+`uploaderName`. Assim, a etiqueta “Fonte:” não expõe o nome do importador como
+se fosse a origem do documento. Quando o link HTTPS existe, a prova conserva
+`sourceUrl`; esta mudança mantém o nome visível e não afirma que a fonte foi
+validada além do `sourceType` atual.
+
 ## Resumo
 
 A área cobre o ciclo de descoberta: home com saudação, busca, continuação local e

@@ -77,7 +77,7 @@ class ExamDetails extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SourceBadge(sourceType: exam.sourceType),
+            SourceBadge(sourceType: exam.sourceType, sourceName: exam.author),
             const SizedBox(height: 22),
             Text(
               exam.category.toUpperCase(),
@@ -90,7 +90,6 @@ class ExamDetails extends StatelessWidget {
             const SizedBox(height: 8),
             Text(exam.title, style: Theme.of(context).textTheme.displaySmall),
             const SizedBox(height: 10),
-            Text(exam.author, style: TextStyle(color: scheme.onSurfaceVariant)),
             if (exam.board != null ||
                 exam.institution != null ||
                 exam.instance != null) ...[

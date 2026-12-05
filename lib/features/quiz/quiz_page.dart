@@ -251,20 +251,20 @@ class _QuizPageState extends State<QuizPage> with WidgetsBindingObserver {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'MODO FOCO',
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.primary,
-                fontSize: AppTypography.micro,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1,
-              ),
-            ),
-            Text(
               exam.title,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontSize: AppTypography.label,
                 fontWeight: FontWeight.w700,
+              ),
+            ),
+            Text(
+              'Fonte: ${exam.author}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: AppTypography.micro,
               ),
             ),
           ],

@@ -107,7 +107,7 @@ class HomeFeed extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Provas com a fonte sempre à vista.',
+            'Encontre provas e confira de onde vieram.',
             style: TextStyle(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),

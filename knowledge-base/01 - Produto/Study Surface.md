@@ -19,9 +19,10 @@ contraste; verde reservado para ações/estados de marca; listas compactas em ve
 de cards gigantes; tipografia legível; conteúdo central limitado em desktop;
 alvos de toque adequados; redução de movimento respeitada.
 
-O símbolo é o livro aberto isolado: traços arredondados fazem parte do desenho,
-mas não há moldura ou contorno externo envolvendo o livro. O componente de
-marca não deve acrescentar um segundo fundo, borda ou caixa ao redor do ícone.
+O desenho aprovado é o arquivo completo `assets/branding/app_icon.png`: livro
+aberto com páginas em camadas e dois traços sob a base, dentro de uma única
+moldura verde arredondada sobre fundo escuro. `BrandMark` e `BrandIcon` exibem
+essa arte como está; não devem acrescentar outra borda, caixa ou fundo ao redor.
 
 O app é **dark-only** por decisão do ADR-0001 e usa `EmeraldColors`
 (`lib/core/theme/app_theme.dart`): fundo `#050907`, superfície `#101A15`,

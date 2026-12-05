@@ -4,21 +4,17 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../theme/app_theme.dart';
 
 class BrandIcon extends StatelessWidget {
-  const BrandIcon({this.size = 24, this.color, super.key});
+  const BrandIcon({this.size = 24, super.key});
   final double size;
-  final Color? color;
 
   @override
   Widget build(BuildContext context) => Semantics(
     label: 'Prova Social',
     image: true,
     child: SvgPicture.asset(
-      'assets/branding/book_mark.svg',
+      'assets/branding/app_icon.svg',
       width: size,
       height: size,
-      colorFilter: color != null
-          ? ColorFilter.mode(color!, BlendMode.srcIn)
-          : null,
     ),
   );
 }
@@ -31,11 +27,12 @@ class BrandMark extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     label: 'Prova Social',
     image: true,
-    child: SvgPicture.asset(
-      'assets/branding/book_mark.svg',
+    child: Image.asset(
+      'assets/branding/app_icon.png',
       width: size,
       height: size,
       fit: BoxFit.contain,
+      filterQuality: FilterQuality.high,
     ),
   );
 }

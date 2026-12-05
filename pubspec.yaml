@@ -42,7 +42,6 @@ flutter:
   assets:
     - assets/branding/app_icon.png
     - assets/branding/app_icon.svg
-    - assets/branding/book_mark.svg
   fonts:
     - family: Inter
       fonts:

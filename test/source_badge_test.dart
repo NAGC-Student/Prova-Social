@@ -45,6 +45,27 @@ void main() {
     expect(find.byIcon(Icons.help_outline_rounded), findsOneWidget);
   });
 
+  testWidgets('badge mantém o nome da fonte visível nos resultados', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SourceBadge(
+            sourceType: ExamSourceType.official,
+            sourceName: 'Instituto Nacional de Estudos',
+            compact: true,
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      find.text('Oficial · Instituto Nacional de Estudos'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('badge compacto não transborda com fonte ampliada', (
     tester,
   ) async {

@@ -181,7 +181,10 @@ void main() {
   ) async {
     await _pump(tester, _homeFeed(exams: [_exam('a', title: 'Prova A')]));
 
-    expect(find.text('Provas com a fonte sempre à vista.'), findsOneWidget);
+    expect(
+      find.text('Encontre provas e confira de onde vieram.'),
+      findsOneWidget,
+    );
     expect(find.byTooltip('Filtrar provas'), findsOneWidget);
     expect(find.text('Continuar de onde parou'), findsNothing);
   });

@@ -93,9 +93,9 @@ class _PublicContent extends StatelessWidget {
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              SourceBadge(sourceType: exam.sourceType),
+              SourceBadge(sourceType: exam.sourceType, sourceName: exam.author),
               Text(
-                '${exam.author}${exam.year == null ? '' : ' · ${exam.year}'} · ${exam.questions.length} questões',
+                '${exam.year == null ? '' : '${exam.year} · '}${exam.questions.length} questões',
               ),
             ],
           ),

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../core/navigation/share_link_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/question_media_gallery.dart';
+import '../../core/widgets/source_badge.dart';
 import '../../domain/models/exam.dart';
 
 enum QuestionState { all, wrong, correct, notAnswered, noKey }
@@ -67,6 +68,16 @@ class _ReviewPageState extends State<ReviewPage> {
       appBar: AppBar(title: const Text('Revisão das questões')),
       body: Column(
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: SourceBadge(
+                sourceType: result.exam.sourceType,
+                sourceName: result.exam.author,
+              ),
+            ),
+          ),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
